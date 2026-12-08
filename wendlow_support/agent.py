@@ -1,6 +1,7 @@
 """Wendlow Home's support bot.
 
 Chapter 9: the workflow, wrapped in an App so that customers' uploads are saved as artifacts.
+Chapter 18: built through the platform, which adds the policy plugin.
 Chapter 16: one policy plugin guards every agent.
 Chapter 14: refunds the guard stopped wait for a supervisor's decision.
 Chapter 13: the App also summarises long conversations and can resume interrupted runs.
@@ -9,15 +10,16 @@ Chapter 13: the App also summarises long conversations and can resume interrupte
 import os
 
 from google.adk import Workflow
-from google.adk.apps import App
 from google.adk.apps.app import EventsCompactionConfig, ResumabilityConfig
 from google.adk.apps.llm_event_summarizer import LlmEventSummarizer
 from google.adk.plugins.save_files_as_artifacts_plugin import SaveFilesAsArtifactsPlugin
 from google.adk.workflow import DEFAULT_ROUTE
 
+from wendlow_platform import AgentRecord, build_app
+from wendlow_platform.guardrails import ALLOWED_TOOLS
+
 from .agents import classifier, general_agent, refund_agent, technical_agent
 from .approval import ask_supervisor, settle_refund
-from .guardrails import WendlowPolicyPlugin
 from .models import fast_model
 from .nodes import identify_customer, log_ticket, route_request
 
@@ -59,11 +61,19 @@ def model_armor() -> list:
 # [end:model-armor]
 
 # [start:app]
-app = App(
-    name="wendlow_support",
-    root_agent=root_agent,
+app = build_app(
+    AgentRecord(
+        name="wendlow_support",
+        owner="Head of Customer Support",
+        purpose="Answers customers' questions and handles returns and refunds.",
+        risk="high",  # it moves money
+        data=("orders", "customer names", "uploaded photos", "conversations"),
+        actions=("refunds", "tickets"),
+        status="live",
+    ),
+    root_agent,
+    allowed_tools=ALLOWED_TOOLS,  # this App's allow list (Chapter 16)
     plugins=[
-        WendlowPolicyPlugin(),  # Chapter 16: one policy for every agent in the App
         SaveFilesAsArtifactsPlugin(),  # uploads become artifacts the tools can read
         *model_armor(),  # Chapter 16: Google Cloud's screening, when a template is configured
     ],

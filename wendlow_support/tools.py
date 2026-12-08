@@ -9,6 +9,8 @@ from google.adk.tools.tool_context import ToolContext
 
 from services import customers, faq, orders, payments
 
+from .policy import RESTOCKING_FEE_RATE, to_cents
+
 POLICY_FILE = Path(__file__).parent.parent / "services" / "policy.md"
 
 
@@ -136,3 +138,44 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
 
 
 # [end:issue-refund]
+
+
+# [start:quote]
+def quote_partial_return(
+    order_id: str, sku: str, quantity: int, damaged: bool, tool_context: ToolContext
+) -> dict:
+    """Work out exactly what a customer gets back for returning some items of an order.
+
+    Use this before offering a refund for part of an order. Never calculate
+    refund amounts yourself.
+
+    Args:
+        order_id: The order number, for example "WH-10399".
+        sku: The item's code from lookup_order, for example "PEBBLE-MUG".
+        quantity: How many of that item are being returned.
+        damaged: True if the items arrived damaged (no restocking fee).
+
+    Returns:
+        A dict with "status" and, when "quoted", the exact breakdown in US dollars.
+    """
+    order = orders.get_order(order_id)
+    account = customers.get_account(tool_context.user_id)
+    if order is None or account is None or order["customer"] != account["name"]:
+        return {"status": "error", "message": f"No order {order_id} on this customer's account."}
+    item = next((i for i in order["items"] if i["sku"] == sku), None)
+    if item is None or not 0 < quantity <= item["qty"]:
+        return {"status": "error", "message": "That item or quantity is not on the order."}
+    discount = Decimal(order["order_discount_rate"])
+    unit_paid = to_cents(Decimal(item["price"]) * (1 - discount))  # discount spread evenly
+    goods = to_cents(unit_paid * quantity)
+    fee = Decimal("0.00") if damaged else to_cents(goods * RESTOCKING_FEE_RATE)
+    return {
+        "status": "quoted",
+        "unit_price_paid": str(unit_paid),
+        "goods": str(goods),
+        "restocking_fee": str(fee),
+        "refund": str(goods - fee),
+    }
+
+
+# [end:quote]

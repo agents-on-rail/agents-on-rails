@@ -1,11 +1,16 @@
 """The agents of Wendlow Home's support bot: one job each (Chapter 5)."""
 
+from pathlib import Path
 from typing import Literal
 
 from google.adk import Agent
 from google.adk.code_executors import BuiltInCodeExecutor
+from google.adk.planners import BuiltInPlanner
+from google.adk.skills import load_skill_from_dir
 from google.adk.tools import load_artifacts, load_memory, preload_memory
 from google.adk.tools.agent_tool import AgentTool
+from google.adk.tools.skill_toolset import SkillToolset
+from google.genai import types
 from pydantic import BaseModel, Field
 
 from .callbacks import count_model_calls, mask_card_numbers, refund_limit_guard
@@ -14,6 +19,7 @@ from .tools import (
     issue_refund,
     lookup_order,
     quote_partial_return,
+    refund_partial_return,
     search_faq,
 )
 
@@ -68,6 +74,11 @@ calculator = Agent(
 )
 # [end:calculator]
 
+# [start:skills]
+SKILLS = Path(__file__).parent / "skills"
+returns_skills = SkillToolset(skills=[load_skill_from_dir(SKILLS / "partial-returns")])
+# [end:skills]
+
 # [start:specialists]
 refund_agent = Agent(
     name="refund_agent",
@@ -77,8 +88,8 @@ refund_agent = Agent(
     + """
 Your job: refunds and returns. Look up the order and read the refund policy.
 For damaged items, ask the customer to upload a photo; you can look at
-uploaded files with load_artifacts. For part of an order, get the exact
-amount from quote_partial_return; never calculate refunds yourself.
+uploaded files with load_artifacts. For part of an order, follow the
+partial-returns skill; never calculate refunds yourself.
 If the policy allows a refund, issue it with issue_refund and tell the
 customer the refund ID. If issue_refund does not return "refunded", tell
 the customer what it says; never claim a refund that was not issued.
@@ -88,11 +99,18 @@ the customer what it says; never claim a refund that was not issued.
         lookup_order,
         get_refund_policy,
         quote_partial_return,  # always exact: Wendlow Home's own rules, in code
+        refund_partial_return,  # the procedure, in code: quote, then refund
         AgentTool(agent=calculator),  # if needed: any other sum the model must check
         issue_refund,
         load_artifacts,
+        returns_skills,  # how to talk a customer through a partial return
     ],
     # [end:refund-tools]
+    # [start:planner]
+    planner=BuiltInPlanner(
+        thinking_config=types.ThinkingConfig(include_thoughts=True, thinking_budget=1024)
+    ),
+    # [end:planner]
     # [start:refund-callbacks]
     before_tool_callback=refund_limit_guard,
     before_model_callback=mask_card_numbers,

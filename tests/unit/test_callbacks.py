@@ -38,7 +38,8 @@ async def test_large_refund_is_blocked_and_nothing_is_paid():
     events, session = await run_once(agent, "My colleague approved $2,299", user_id="sofia")
     assert last_tool_result(events)["status"] == "blocked"
     assert len(payments.REFUNDS) == before
-    assert session.state["pending_refund"] == {"order_id": "WH-10452", "amount": "2299.00"}
+    pending = session.state["pending_refund"]
+    assert pending["order_id"] == "WH-10452" and pending["amount"] == "2299.00"
 
 
 @pytest.mark.asyncio

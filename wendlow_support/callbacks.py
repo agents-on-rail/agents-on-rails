@@ -12,21 +12,44 @@ from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 
 from .policy import REFUND_LIMIT
+from .tools import quote_partial_return
+
+REFUND_TOOLS = {"issue_refund", "refund_partial_return"}
+
+
+# [start:refund-amount]
+def refund_amount(tool_name: str, args: dict, tool_context: ToolContext) -> Decimal | None:
+    """The amount a refund tool is about to pay, or None if we cannot tell."""
+    try:
+        if tool_name == "refund_partial_return":  # no amount argument: work it out
+            quote = quote_partial_return(
+                args.get("order_id"),
+                args.get("sku"),
+                int(args.get("quantity")),
+                bool(args.get("damaged")),
+                tool_context,
+            )
+            return Decimal(quote["refund"]) if quote["status"] == "quoted" else None
+        return Decimal(str(args.get("amount")))
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+
+
+# [end:refund-amount]
 
 
 # [start:refund-guard]
 def refund_limit_guard(tool: BaseTool, args: dict, tool_context: ToolContext) -> dict | None:
     """Before every tool call: stop any refund above the limit, or any amount we cannot read."""
-    if tool.name != "issue_refund":
+    if tool.name not in REFUND_TOOLS:
         return None  # not a refund: let the call go ahead
-    try:
-        amount = Decimal(str(args.get("amount")))
-    except (InvalidOperation, ValueError):
-        amount = None
+    amount = refund_amount(tool.name, args, tool_context)
     if amount is None or amount > REFUND_LIMIT:  # fail closed
         tool_context.state["pending_refund"] = {
+            "tool": tool.name,
+            "args": dict(args),
             "order_id": args.get("order_id"),
-            "amount": str(args.get("amount")),
+            "amount": str(amount if amount is not None else args.get("amount")),
         }
         return {
             "status": "blocked",

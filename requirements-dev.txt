@@ -1,3 +1,4 @@
+google-adk[eval]==2.16.0  # evaluation extras (Chapter 15)
 -r requirements.txt
 pytest==9.2.0
 ruff==0.17.6

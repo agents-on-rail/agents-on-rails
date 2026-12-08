@@ -1,6 +1,7 @@
 """Wendlow Home's support bot.
 
 Chapter 9: the workflow, wrapped in an App so that customers' uploads are saved as artifacts.
+Chapter 14: refunds the guard stopped wait for a supervisor's decision.
 Chapter 13: the App also summarises long conversations and can resume interrupted runs.
 """
 
@@ -12,6 +13,7 @@ from google.adk.plugins.save_files_as_artifacts_plugin import SaveFilesAsArtifac
 from google.adk.workflow import DEFAULT_ROUTE
 
 from .agents import classifier, general_agent, refund_agent, technical_agent
+from .approval import ask_supervisor, settle_refund
 from .models import fast_model
 from .nodes import identify_customer, log_ticket, route_request
 
@@ -30,7 +32,7 @@ root_agent = Workflow(
                 DEFAULT_ROUTE: general_agent,
             },
         ),
-        (refund_agent, log_ticket),
+        (refund_agent, ask_supervisor, settle_refund, log_ticket),  # Chapter 14
         (technical_agent, log_ticket),
         (general_agent, log_ticket),
     ],

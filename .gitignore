@@ -1,0 +1,15 @@
+# Secrets: never commit these
+.env
+*.env
+!.env.example
+
+# ADK's local data (sessions, artifacts)
+.adk/
+*.session.json
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/

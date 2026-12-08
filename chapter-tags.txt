@@ -1,0 +1,2 @@
+# Chapter tags: <tag> <commit>. Applied by tag_chapters.sh.
+ch02 dc3c7f2ee9b45def4e5ff9008214e306afb7192c

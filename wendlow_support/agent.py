@@ -1,10 +1,11 @@
 """Wendlow Home's support bot.
 
-Chapter 5: the workflow routes each message to one specialist agent,
-and every branch ends at the ticket log.
+Chapter 9: the workflow, wrapped in an App so that customers' uploads are saved as artifacts.
 """
 
 from google.adk import Workflow
+from google.adk.apps import App
+from google.adk.plugins.save_files_as_artifacts_plugin import SaveFilesAsArtifactsPlugin
 from google.adk.workflow import DEFAULT_ROUTE
 
 from .agents import classifier, general_agent, refund_agent, technical_agent
@@ -31,3 +32,11 @@ root_agent = Workflow(
     ],
 )
 # [end:workflow]
+
+# [start:app]
+app = App(
+    name="wendlow_support",
+    root_agent=root_agent,
+    plugins=[SaveFilesAsArtifactsPlugin()],  # uploads become artifacts the tools can read
+)
+# [end:app]

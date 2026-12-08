@@ -37,6 +37,11 @@ def identify_customer(ctx: Context, node_input: types.Content) -> Event:
 # [end:identify-customer]
 
 
+def ticket_text(ticket: dict) -> str:
+    """A plain-text copy of a ticket, kept with the session as an artifact."""
+    return "\n".join(f"{k}: {v}" for k, v in ticket.items())
+
+
 # [start:route-request]
 ROUTES = {"refund", "technical", "general"}
 
@@ -60,6 +65,12 @@ async def log_ticket(ctx: Context, node_input: str) -> Event:
     )
     open_tickets = list(ctx.state.get("user:open_tickets", []))  # a new list, not the old one
     open_tickets.append(ticket["ticket_id"])
+    # [start:save-ticket]
+    await ctx.save_artifact(
+        f"{ticket['ticket_id']}.txt",
+        types.Part.from_bytes(data=ticket_text(ticket).encode(), mime_type="text/plain"),
+    )
+    # [end:save-ticket]
     # [start:add-to-memory]
     try:
         await ctx.add_session_to_memory()  # this conversation becomes searchable later

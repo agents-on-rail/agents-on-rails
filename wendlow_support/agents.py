@@ -3,7 +3,7 @@
 from typing import Literal
 
 from google.adk import Agent
-from google.adk.tools import load_memory, preload_memory
+from google.adk.tools import load_artifacts, load_memory, preload_memory
 from pydantic import BaseModel, Field
 
 from .callbacks import count_model_calls, mask_card_numbers, refund_limit_guard
@@ -58,12 +58,14 @@ refund_agent = Agent(
     instruction=VOICE
     + """
 Your job: refunds and returns. Look up the order and read the refund policy.
+For damaged items, ask the customer to upload a photo; you can look at
+uploaded files with load_artifacts.
 If the policy allows a refund, issue it with issue_refund and tell the
 customer the refund ID. If issue_refund does not return "refunded", tell
 the customer what it says; never claim a refund that was not issued.
 """,
     # [start:refund-callbacks]
-    tools=[lookup_order, get_refund_policy, issue_refund],
+    tools=[lookup_order, get_refund_policy, issue_refund, load_artifacts],
     before_tool_callback=refund_limit_guard,
     before_model_callback=mask_card_numbers,
     after_model_callback=count_model_calls,

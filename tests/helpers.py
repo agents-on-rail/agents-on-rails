@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from google.adk import Runner
+from google.adk.artifacts import InMemoryArtifactService
 from google.adk.sessions import InMemorySessionService
 
 from tests.fakes import user_message
@@ -11,6 +12,8 @@ from tests.fakes import user_message
 async def run_once(node, text: str, user_id: str = "olivia", **runner_kwargs):
     """Send one message; return (events, final session)."""
     sessions = runner_kwargs.pop("session_service", None) or InMemorySessionService()
+    # Like ADK Web, provide an artifact service unless the test brings its own.
+    runner_kwargs.setdefault("artifact_service", InMemoryArtifactService())
     runner = Runner(
         app_name="wendlow_support", agent=node, session_service=sessions, **runner_kwargs
     )
@@ -35,3 +38,19 @@ def texts(events, author=None) -> list[str]:
         for p in e.content.parts or []
         if p.text
     ]
+
+
+async def run_app(app, parts, user_id: str = "olivia", **services):
+    """Send one message made of several parts (text, files) through an App."""
+    from google.genai import types
+
+    sessions = services.pop("session_service", None) or InMemorySessionService()
+    runner = Runner(app=app, session_service=sessions, **services)
+    session = await sessions.create_session(app_name=app.name, user_id=user_id)
+    message = types.Content(role="user", parts=parts)
+    events = [
+        e
+        async for e in runner.run_async(user_id=user_id, session_id=session.id, new_message=message)
+    ]
+    session = await sessions.get_session(app_name=app.name, user_id=user_id, session_id=session.id)
+    return events, session

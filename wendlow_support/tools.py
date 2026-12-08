@@ -83,12 +83,30 @@ def get_refund_policy() -> dict:
     return {"status": "found", "policy": POLICY_FILE.read_text(encoding="utf-8")}
 
 
+# [start:photo-check]
+PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
+DAMAGE_WORDS = ("damage", "broken", "crack", "faulty", "defect")
+
+
+async def _has_photo(tool_context: ToolContext) -> bool:
+    """True if any file the customer uploaded in this session is a photo."""
+    for name in await tool_context.list_artifacts():
+        part = await tool_context.load_artifact(name)
+        if part and part.inline_data and part.inline_data.mime_type in PHOTO_TYPES:
+            return True
+    return False
+
+
+# [end:photo-check]
+
+
 # [start:issue-refund]
-def issue_refund(order_id: str, amount: str, reason: str) -> dict:
+async def issue_refund(order_id: str, amount: str, reason: str, tool_context: ToolContext) -> dict:
     """Issue a refund to the customer's original payment method.
 
     Use this only after you have looked up the order and checked the refund
-    policy, and the refund is allowed by it.
+    policy, and the refund is allowed by it. For damaged items, the customer
+    must have uploaded a photo of the damage first.
 
     Args:
         order_id: The order number, for example "WH-10417".
@@ -96,17 +114,23 @@ def issue_refund(order_id: str, amount: str, reason: str) -> dict:
         reason: A short reason, for example "damaged on arrival".
 
     Returns:
-        A dict with "status" ("refunded" or "error") and the refund's details.
+        A dict with "status" ("refunded", "needs_photo" or "error") and details.
     """
     order = orders.get_order(order_id)
-    if order is None:
-        return {"status": "error", "message": f"There is no order {order_id}."}
+    account = customers.get_account(tool_context.user_id)
+    if order is None or account is None or order["customer"] != account["name"]:
+        return {"status": "error", "message": f"No order {order_id} on this customer's account."}
     try:
         value = Decimal(amount).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         return {"status": "error", "message": f"'{amount}' is not an amount."}
     if value <= 0 or value > orders.order_total(order):
         return {"status": "error", "message": "The amount must be between 0 and what was paid."}
+    if any(w in reason.lower() for w in DAMAGE_WORDS) and not await _has_photo(tool_context):
+        return {
+            "status": "needs_photo",
+            "message": "Damaged items need a photo. Ask the customer to upload one.",
+        }
     refund = payments.send_refund(order["order_id"], value, reason)
     return {"status": "refunded", **refund}
 

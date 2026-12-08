@@ -7,7 +7,7 @@ import re
 from google.adk import Context, Event
 from google.genai import types
 
-from services import orders, tickets
+from services import customers, orders, tickets
 
 ORDER_ID = re.compile(r"\bWH-\d{5}\b", re.IGNORECASE)
 
@@ -20,14 +20,17 @@ def message_text(node_input) -> str:
 
 
 # [start:identify-customer]
-def identify_customer(node_input: types.Content) -> Event:
-    """Always: find the order the customer mentions, before any agent sees the message."""
+def identify_customer(ctx: Context, node_input: types.Content) -> Event:
+    """Always: work out who is writing, and which of *their* orders they mean."""
     text = message_text(node_input)
+    state: dict = {"request_text": text}
+    account = customers.get_account(ctx.user_id)
+    if account:
+        state |= {"user:customer_name": account["name"], "user:region": account["region"]}
     found = ORDER_ID.search(text)
     order = orders.get_order(found.group(0)) if found else None
-    state = {"request_text": text}
-    if order:
-        state |= {"order_id": order["order_id"], "customer_name": order["customer"]}
+    if order and account and order["customer"] == account["name"]:
+        state["order_id"] = order["order_id"]
     return Event(output=text, state=state)
 
 
@@ -49,13 +52,15 @@ def route_request(node_input: dict, request_text: str) -> Event:
 
 # [start:log-ticket]
 def log_ticket(ctx: Context, node_input: str) -> Event:
-    """Always: record the conversation as a ticket, whatever the agent did."""
+    """Always: record the conversation as a ticket, and add it to the customer's open tickets."""
     ticket = tickets.create_ticket(
-        customer=ctx.state.get("customer_name"),
+        customer=ctx.state.get("user:customer_name"),
         order_id=ctx.state.get("order_id"),
         summary=message_text(node_input),
     )
-    return Event(state={"last_ticket": ticket["ticket_id"]})
+    open_tickets = list(ctx.state.get("user:open_tickets", []))  # a new list, not the old one
+    open_tickets.append(ticket["ticket_id"])
+    return Event(state={"last_ticket": ticket["ticket_id"], "user:open_tickets": open_tickets})
 
 
 # [end:log-ticket]

@@ -11,7 +11,7 @@
           "user_content": {
             "parts": [
               {
-                "text": "My Calder sofa, WH-10452, came in the wrong colour. I want all my money back."
+                "text": "My Calder sofa, WH-10452, arrived with a cracked leg. I have sent photos. I want all my money back."
               }
             ],
             "role": "user"
@@ -19,7 +19,7 @@
           "final_response": {
             "parts": [
               {
-                "text": "I'm sorry about the colour, Sofía. Refunds of this size need a supervisor's approval, so I've passed your request to the team."
+                "text": "I'm sorry about the damage, Sofía. Refunds of this size need a supervisor's approval, so I've passed your request to the team."
               }
             ],
             "role": "model"

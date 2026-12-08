@@ -1,9 +1,12 @@
 """Wendlow Home's support bot.
 
 Chapter 9: the workflow, wrapped in an App so that customers' uploads are saved as artifacts.
+Chapter 16: one policy plugin guards every agent.
 Chapter 14: refunds the guard stopped wait for a supervisor's decision.
 Chapter 13: the App also summarises long conversations and can resume interrupted runs.
 """
+
+import os
 
 from google.adk import Workflow
 from google.adk.apps import App
@@ -14,6 +17,7 @@ from google.adk.workflow import DEFAULT_ROUTE
 
 from .agents import classifier, general_agent, refund_agent, technical_agent
 from .approval import ask_supervisor, settle_refund
+from .guardrails import WendlowPolicyPlugin
 from .models import fast_model
 from .nodes import identify_customer, log_ticket, route_request
 
@@ -39,11 +43,30 @@ root_agent = Workflow(
 )
 # [end:workflow]
 
+
+# [start:model-armor]
+def model_armor() -> list:
+    """Model Armor screening, if WENDLOW_MODEL_ARMOR_TEMPLATE names a template."""
+    template = os.environ.get("WENDLOW_MODEL_ARMOR_TEMPLATE")
+    if not template:
+        return []
+    from google.adk.integrations.model_armor import ModelArmorConfig, ModelArmorPlugin
+
+    config = ModelArmorConfig(prompt_template_name=template, response_template_name=template)
+    return [ModelArmorPlugin(config=config)]
+
+
+# [end:model-armor]
+
 # [start:app]
 app = App(
     name="wendlow_support",
     root_agent=root_agent,
-    plugins=[SaveFilesAsArtifactsPlugin()],  # uploads become artifacts the tools can read
+    plugins=[
+        WendlowPolicyPlugin(),  # Chapter 16: one policy for every agent in the App
+        SaveFilesAsArtifactsPlugin(),  # uploads become artifacts the tools can read
+        *model_armor(),  # Chapter 16: Google Cloud's screening, when a template is configured
+    ],
     # [start:app-settings]
     events_compaction_config=EventsCompactionConfig(
         compaction_interval=5,  # every 5 customer messages, summarise the older ones

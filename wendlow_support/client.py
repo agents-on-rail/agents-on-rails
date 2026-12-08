@@ -34,6 +34,7 @@ def make_runner() -> Runner:
 # [start:ask]
 SPECIALISTS = {"refund_agent", "technical_agent", "general_agent"}
 CUSTOMER_FACING = SPECIALISTS | {"settle_refund"}  # Chapter 14: the supervisor's decision
+CUSTOMER_FACING |= {"model"}  # Chapter 16: a plugin's reply before the run (emergency stop)
 RUN_CONFIG = RunConfig(max_llm_calls=20)  # a runaway loop stops here, not on the bill
 APPROVALS: list[dict] = []  # Chapter 14: the supervisors' queue (a real queue in production)
 

@@ -1,0 +1,50 @@
+# Runbook: Wendlow Home support bot (`wendlow_support`)
+
+A runbook is read at 02:00 by someone who did not build the agent. Keep it short, keep it
+current, and test it (Chapter 20).
+
+| | |
+| --- | --- |
+| Owner | Head of Customer Support (business); support engineering (technical) |
+| Risk | High: moves money, reads personal data |
+| On call | Support engineering rota; escalation to the platform team |
+| Dashboards | Cloud Monitoring "wendlow-support"; Cloud Trace filtered by service |
+| Emergency stop | Set `WENDLOW_AGENTS_PAUSED=1` on the Cloud Run service (new revision, about a minute) |
+
+## Severity
+
+| Level | Examples | Response |
+| --- | --- | --- |
+| 1 | Money paid wrongly; personal data shown to the wrong customer; abusive or unsafe replies | Pause now. Page the owner and security. |
+| 2 | Wrong policy or promises given to customers; refunds failing for many customers | Pause the affected path if possible; owner within the hour |
+| 3 | Slow replies; one customer affected; cost spike | Next working day, unless it grows |
+
+## First fifteen minutes
+
+1. Confirm the problem with one real example (a session ID, a trace).
+2. Decide the severity. If in doubt, choose the higher one.
+3. Contain: for severity 1, pause the bot (emergency stop). Customers see the paused message
+   and the support email address.
+4. Open an incident channel; write down times and actions as you go.
+5. Tell the owner and, for severity 1, security and privacy.
+
+## Investigate
+
+- Traces for affected conversations: which agent, which tools, which tool results.
+- Recent changes: deployments, model versions, FAQ and policy edits, platform changes.
+- Affected customers: `wendlow_platform.operations.find_affected` with a phrase from the
+  bad replies. Authorised staff only; do not copy conversations into tickets or chat.
+
+## Recover
+
+- Fix the cause through the pipeline (no console edits). Add an evaluation case that fails
+  without the fix.
+- Undo bad turns in affected sessions with `undo_turn` so the agent stops building on them.
+  This does not undo anything outside ADK: payments, emails, tickets.
+- Decide with the owner how to put things right for affected customers.
+- Resume (unset the emergency stop) only after the evaluation set passes.
+
+## Afterwards
+
+A blameless review within five working days: what happened, why the checks did not catch
+it, what changes. Update this runbook.

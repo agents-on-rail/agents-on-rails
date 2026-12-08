@@ -51,8 +51,8 @@ def route_request(node_input: dict, request_text: str) -> Event:
 
 
 # [start:log-ticket]
-def log_ticket(ctx: Context, node_input: str) -> Event:
-    """Always: record the conversation as a ticket, and add it to the customer's open tickets."""
+async def log_ticket(ctx: Context, node_input: str) -> Event:
+    """Always: record the conversation as a ticket, and file it in the customer's memory."""
     ticket = tickets.create_ticket(
         customer=ctx.state.get("user:customer_name"),
         order_id=ctx.state.get("order_id"),
@@ -60,6 +60,12 @@ def log_ticket(ctx: Context, node_input: str) -> Event:
     )
     open_tickets = list(ctx.state.get("user:open_tickets", []))  # a new list, not the old one
     open_tickets.append(ticket["ticket_id"])
+    # [start:add-to-memory]
+    try:
+        await ctx.add_session_to_memory()  # this conversation becomes searchable later
+    except ValueError:
+        pass  # no memory service configured (for example, in some tests)
+    # [end:add-to-memory]
     return Event(state={"last_ticket": ticket["ticket_id"], "user:open_tickets": open_tickets})
 
 

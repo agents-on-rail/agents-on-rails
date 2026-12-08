@@ -7,8 +7,22 @@ The book builds one project, the customer-support bot of **Wendlow Home**, a fic
 ## Using this repository with the book
 
 - Each chapter's finished code is tagged: `ch02`, `ch03` and so on. To see the code as it stands at the end of Chapter 5, run `git checkout ch05`.
-- Exercise solutions are tagged `ch05-exercise` and so on.
+- Exercise solutions are in `exercises/chNN/`, each with tests.
 - The book was tested with the ADK version pinned in `requirements.txt`. Newer versions are noted in `CHANGELOG.md`; errors in the book are listed in `ERRATA.md`.
+
+## What is where
+
+| Folder | Contents | Chapters |
+| --- | --- | --- |
+| `wendlow_support/` | The support bot: agents, tools, callbacks, nodes, workflow, App, client | 2–20 |
+| `services/` | Wendlow Home's pretend systems: orders, customers, FAQ, payments, tickets | 3 onwards |
+| `wendlow_platform/` | The platform: guardrails, `build_app`, register, lifecycle, operations | 16–20 |
+| `wendlow_stock/` | The warehouse team's stock agent, offered over A2A | 18 |
+| `evals/` | The evaluation set, criteria and a custom metric | 15 |
+| `tests/unit/` | Tests with scripted models: no API key, no network | all |
+| `exercises/chNN/` | Exercise solutions with tests | 2–20 |
+| `deploy/` | Cloud Run deployment script and notes | 17 |
+| `docs/runbooks/` | The support bot's runbook | 20 |
 
 ## Set up
 
@@ -30,7 +44,21 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-Unit tests never call a model and need no key.
+Unit tests never call a model and need no key. To evaluate the bot against a real model (Chapter 15):
+
+```bash
+adk eval wendlow_support evals/support.evalset.json \
+    --config_file_path evals/test_config.json --print_detailed_results
+```
+
+## Run it
+
+```bash
+adk web                                  # the development UI, from the repository folder
+python -m wendlow_support.client olivia  # the bot from your own code (Chapter 13)
+```
+
+Customers in the demo data: `olivia`, `ethan`, `sofia`, `ananya`.
 
 ## Licence
 

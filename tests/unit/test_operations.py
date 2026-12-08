@@ -45,3 +45,30 @@ async def test_find_and_undo_the_wrong_policy():
     )
     # History is kept for audit, but a rewind event now marks the bad turn as undone.
     assert any(e.actions.rewind_before_invocation_id for e in session.events)
+
+
+@pytest.mark.parametrize("days,status", [(30, "refunded"), (45, "outside_window")])
+@pytest.mark.asyncio
+async def test_return_window_is_enforced_in_code(monkeypatch, days, status):
+    from types import SimpleNamespace
+
+    from services import orders
+    from wendlow_support.tools import issue_refund
+
+    monkeypatch.setitem(orders.ORDERS["WH-10388"], "delivered_days_ago", days)
+    ctx = SimpleNamespace(user_id="ethan")
+    result = await issue_refund("WH-10388", "10.00", "wrong item sent", ctx)
+    assert result["status"] == status
+
+
+def test_partial_quote_respects_the_window(monkeypatch):
+    from types import SimpleNamespace
+
+    from services import orders
+    from wendlow_support.tools import quote_partial_return
+
+    monkeypatch.setitem(orders.ORDERS["WH-10399"], "delivered_days_ago", 45)
+    quote = quote_partial_return(
+        "WH-10399", "PEBBLE-MUG", 2, False, SimpleNamespace(user_id="ananya")
+    )
+    assert quote["status"] == "outside_window"

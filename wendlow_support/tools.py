@@ -9,7 +9,7 @@ from google.adk.tools.tool_context import ToolContext
 
 from services import customers, faq, orders, payments
 
-from .policy import RESTOCKING_FEE_RATE, to_cents
+from .policy import RESTOCKING_FEE_RATE, RETURN_WINDOW_DAYS, to_cents
 
 POLICY_FILE = Path(__file__).parent.parent / "services" / "policy.md"
 
@@ -90,6 +90,23 @@ PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 DAMAGE_WORDS = ("damage", "broken", "crack", "faulty", "defect")
 
 
+# [start:return-window]
+def _outside_window(order: dict) -> dict | None:
+    """Chapter 20: the return window, in code. It was only in the instructions and the FAQ."""
+    if order.get("delivered_days_ago", 0) > RETURN_WINDOW_DAYS:
+        return {
+            "status": "outside_window",
+            "message": (
+                f"This order was delivered more than {RETURN_WINDOW_DAYS} days ago, outside "
+                "the return window. Offer to pass the request to the support team."
+            ),
+        }
+    return None
+
+
+# [end:return-window]
+
+
 async def _has_photo(tool_context: ToolContext) -> bool:
     """True if any file the customer uploaded in this session is a photo."""
     for name in await tool_context.list_artifacts():
@@ -122,6 +139,8 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
     account = customers.get_account(tool_context.user_id)
     if order is None or account is None or order["customer"] != account["name"]:
         return {"status": "error", "message": f"No order {order_id} on this customer's account."}
+    if late := _outside_window(order):  # Chapter 20
+        return late
     try:
         value = Decimal(amount).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
@@ -162,6 +181,8 @@ def quote_partial_return(
     account = customers.get_account(tool_context.user_id)
     if order is None or account is None or order["customer"] != account["name"]:
         return {"status": "error", "message": f"No order {order_id} on this customer's account."}
+    if late := _outside_window(order):  # Chapter 20
+        return late
     item = next((i for i in order["items"] if i["sku"] == sku), None)
     if item is None or not 0 < quantity <= item["qty"]:
         return {"status": "error", "message": "That item or quantity is not on the order."}

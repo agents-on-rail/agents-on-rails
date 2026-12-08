@@ -6,26 +6,35 @@ Try it:  python -m wendlow_support.client olivia
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 
 from google.adk import Runner
 from google.adk.agents.run_config import RunConfig
-from google.adk.artifacts import InMemoryArtifactService
-from google.adk.memory import InMemoryMemoryService
-from google.adk.sessions import InMemorySessionService
+from google.adk.cli.service_registry import get_service_registry
 from google.genai import types
 
 from .agent import app
 
 
 # [start:runner]
+def service_uri(name: str) -> str:
+    """Where a service keeps its data, from the environment; in memory if not set."""
+    return os.environ.get(name, "memory://")
+
+
 def make_runner() -> Runner:
-    """One Runner for the whole service. Swap the in-memory services for real ones in production."""
+    """One Runner for the whole service, with services chosen by URI (Chapter 17).
+
+    For example: WENDLOW_SESSION_URI=postgresql://..., WENDLOW_ARTIFACT_URI=gs://bucket,
+    WENDLOW_MEMORY_URI=agentengine://... Locally, nothing needs setting.
+    """
+    services = get_service_registry()
     return Runner(
         app=app,
-        session_service=InMemorySessionService(),
-        artifact_service=InMemoryArtifactService(),
-        memory_service=InMemoryMemoryService(),
+        session_service=services.create_session_service(service_uri("WENDLOW_SESSION_URI")),
+        artifact_service=services.create_artifact_service(service_uri("WENDLOW_ARTIFACT_URI")),
+        memory_service=services.create_memory_service(service_uri("WENDLOW_MEMORY_URI")),
     )
 
 

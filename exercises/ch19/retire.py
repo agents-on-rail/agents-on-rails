@@ -5,7 +5,7 @@ from wendlow_platform.lifecycle import move
 
 
 def retirement_plan(record: AgentRecord, callers: list[str]) -> list[str]:
-    """The steps, in order, to retire an agent. callers: agents that call it (for example over A2A)."""
+    """The steps, in order, to retire an agent. callers: agents that call it, e.g. over A2A."""
     steps = [f"tell the owners of {c} and switch it to an alternative" for c in callers]
     steps += [
         f"pause {record.name} (emergency stop) and confirm no traffic for a full business cycle",

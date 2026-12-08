@@ -6,7 +6,7 @@ from google.adk import Workflow
 from services import tickets
 from tests.fakes import ScriptedLlm
 from tests.helpers import run_once, texts
-from wendlow_support.agents import support_agent
+from wendlow_support.agents import general_agent as support_agent
 from wendlow_support.nodes import identify_customer, log_ticket
 
 
@@ -24,7 +24,7 @@ async def test_every_conversation_is_logged():
     assert len(tickets.TICKETS) == before + 1
     assert session.state["customer_name"] == "Olivia Bennett"
     assert session.state["last_ticket"] == tickets.TICKETS[-1]["ticket_id"]
-    assert texts(events, "support_agent") == ["Sorry to hear that, Olivia. Could you send a photo?"]
+    assert texts(events, "general_agent") == ["Sorry to hear that, Olivia. Could you send a photo?"]
 
 
 @pytest.mark.asyncio

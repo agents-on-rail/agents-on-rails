@@ -25,11 +25,26 @@ def identify_customer(node_input: types.Content) -> Event:
     text = message_text(node_input)
     found = ORDER_ID.search(text)
     order = orders.get_order(found.group(0)) if found else None
-    state = {"order_id": order["order_id"], "customer_name": order["customer"]} if order else {}
+    state = {"request_text": text}
+    if order:
+        state |= {"order_id": order["order_id"], "customer_name": order["customer"]}
     return Event(output=text, state=state)
 
 
 # [end:identify-customer]
+
+
+# [start:route-request]
+ROUTES = {"refund", "technical", "general"}
+
+
+def route_request(node_input: dict, request_text: str) -> Event:
+    """Always: turn the classifier's answer into a route, and pass the message on."""
+    category = node_input.get("category") if isinstance(node_input, dict) else None
+    return Event(route=category if category in ROUTES else "general", output=request_text)
+
+
+# [end:route-request]
 
 
 # [start:log-ticket]

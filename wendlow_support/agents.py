@@ -5,7 +5,8 @@ from typing import Literal
 from google.adk import Agent
 from pydantic import BaseModel, Field
 
-from .tools import get_refund_policy, lookup_order, search_faq
+from .callbacks import count_model_calls, mask_card_numbers, refund_limit_guard
+from .tools import get_refund_policy, issue_refund, lookup_order, search_faq
 
 MODEL = "gemini-flash-latest"
 
@@ -54,11 +55,17 @@ refund_agent = Agent(
     description="Resolves refund and return requests.",
     instruction=VOICE
     + """
-Your job: refunds and returns. Look up the order, read the refund policy,
-and explain what happens next. For damaged items, ask for a photo.
-You cannot issue refunds yet; never say that you have.
+Your job: refunds and returns. Look up the order and read the refund policy.
+If the policy allows a refund, issue it with issue_refund and tell the
+customer the refund ID. If issue_refund does not return "refunded", tell
+the customer what it says; never claim a refund that was not issued.
 """,
-    tools=[lookup_order, get_refund_policy],
+    # [start:refund-callbacks]
+    tools=[lookup_order, get_refund_policy, issue_refund],
+    before_tool_callback=refund_limit_guard,
+    before_model_callback=mask_card_numbers,
+    after_model_callback=count_model_calls,
+    # [end:refund-callbacks]
 )
 
 technical_agent = Agent(

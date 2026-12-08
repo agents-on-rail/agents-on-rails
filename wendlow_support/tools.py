@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from services import faq, orders
+from services import faq, orders, payments
 
 POLICY_FILE = Path(__file__).parent.parent / "services" / "policy.md"
 
@@ -77,3 +78,34 @@ def get_refund_policy() -> dict:
         A dict with "status" and "policy", the full policy text.
     """
     return {"status": "found", "policy": POLICY_FILE.read_text(encoding="utf-8")}
+
+
+# [start:issue-refund]
+def issue_refund(order_id: str, amount: str, reason: str) -> dict:
+    """Issue a refund to the customer's original payment method.
+
+    Use this only after you have looked up the order and checked the refund
+    policy, and the refund is allowed by it.
+
+    Args:
+        order_id: The order number, for example "WH-10417".
+        amount: The amount in US dollars, as a string such as "59.99".
+        reason: A short reason, for example "damaged on arrival".
+
+    Returns:
+        A dict with "status" ("refunded" or "error") and the refund's details.
+    """
+    order = orders.get_order(order_id)
+    if order is None:
+        return {"status": "error", "message": f"There is no order {order_id}."}
+    try:
+        value = Decimal(amount).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError):
+        return {"status": "error", "message": f"'{amount}' is not an amount."}
+    if value <= 0 or value > orders.order_total(order):
+        return {"status": "error", "message": "The amount must be between 0 and what was paid."}
+    refund = payments.send_refund(order["order_id"], value, reason)
+    return {"status": "refunded", **refund}
+
+
+# [end:issue-refund]

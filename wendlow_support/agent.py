@@ -34,9 +34,9 @@ What you cannot do yet:
 - Never promise a refund, a discount, a voucher or a delivery date.
   Say that the support team will confirm what happens next.
 """,
+    # [end:instruction]
     # [start:tools]
     tools=[search_faq, lookup_order, get_refund_policy],
     # [end:tools]
-    # [end:instruction]
 )
 # [end:first-agent]

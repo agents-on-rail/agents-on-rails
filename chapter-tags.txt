@@ -1,4 +1,4 @@
 # Chapter tags: <tag> <commit>. Applied by tag_chapters.sh.
 ch02 8360790801a5e47c35a20428903349c7bc44090c
 ch03 f73be962a658e9ceb46fb1f4f704b6e0b96848b3
-ch04 debac106327b16a6cf818e2f02c49d97a2fa0784
+ch04 c6d892e707e8f585fb6d1a21fad4f8da85e676f4

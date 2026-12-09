@@ -26,13 +26,14 @@ The book builds one project, the customer-support bot of **Wendlow Home**, a fic
 
 ## Set up
 
-Requirements: Python 3.11 or later, and a Gemini API key (the book's Appendix B shows how to get one).
+Requirements: Python 3.11 or later, and either a Gemini API key or a Google Cloud project with no key at all
+(the book's Appendix B, sections B.2 and B.6, shows both; `.env.example` has the settings for each).
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-cp .env.example wendlow_support/.env   # then put your own key in it
+cp .env.example wendlow_support/.env   # then choose option 1 (key) or 2 (no key) in it
 ```
 
 Never commit `.env`: it holds your key, and `.gitignore` already excludes it.

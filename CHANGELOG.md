@@ -1,5 +1,11 @@
 # Changelog
 
+## After the review edition
+
+- `.env.example` offers two options: a Gemini API key, or Agent Platform with no key using
+  Application Default Credentials and service-account impersonation (Appendix B.6).
+  `README.md` and `deploy/README.md` explain the keyless option. No code changed.
+
 ## Review edition (December 2026)
 
 Code for every chapter of the review edition, tagged `ch02` to `ch20`, tested with `google-adk==2.16.0` (Python 3.11 or later).

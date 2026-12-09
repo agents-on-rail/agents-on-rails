@@ -15,6 +15,13 @@ point for your own project, not a production pipeline: Chapter 17 explains each 
 5. Cloud Build's service account needs `roles/cloudbuild.builds.builder`, as ADK's
    documentation describes.
 
+For development on your laptop, use the same pattern with no key: a separate
+`wendlow-dev` service account with the Agent Platform user role, the Service Account
+Token Creator role for you on that account, and
+`gcloud auth application-default login --impersonate-service-account=...`
+(the book's Appendix B, section B.6). Do not develop as `wendlow-support` itself:
+production's identity should be used only by production.
+
 ## Deploy
 
 ```bash

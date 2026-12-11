@@ -1,0 +1,90 @@
+"""The agents of Wendlow Home's support bot: one job each (Chapter 5)."""
+
+from typing import Literal
+
+from google.adk import Agent
+from pydantic import BaseModel, Field
+
+from .callbacks import count_model_calls, mask_card_numbers, refund_limit_guard
+from .tools import get_refund_policy, issue_refund, lookup_order, search_faq
+
+MODEL = "gemini-flash-latest"
+
+VOICE = """
+You work in customer support for Wendlow Home, an online shop that sells
+furniture, kitchenware, small appliances and home decor.
+
+Customer: {customer_name?}
+Order mentioned: {order_id?}
+
+How you sound: warm, calm and brief. Use the customer's first name if you
+know it. Apologise once when something has gone wrong, then focus on fixing it.
+Answer from Wendlow Home's own information, never from memory. If your tools
+do not answer the question, say so and offer to pass it to the support team.
+Never promise a refund, a discount, a voucher or a delivery date.
+"""
+
+
+# [start:classifier]
+class RequestType(BaseModel):
+    """The kind of request a customer's message is."""
+
+    category: Literal["refund", "technical", "general"] = Field(
+        description=(
+            "refund: returns, refunds, damaged or wrong items. "
+            "technical: the Wendlow app or a smart device not working. "
+            "general: anything else."
+        )
+    )
+
+
+classifier = Agent(
+    name="classifier",
+    model=MODEL,
+    description="Sorts a customer's message into one kind of request.",
+    instruction="Classify the customer's message. Reply only with the category.",
+    output_schema=RequestType,
+    include_contents="none",
+)
+# [end:classifier]
+
+# [start:specialists]
+refund_agent = Agent(
+    name="refund_agent",
+    model=MODEL,
+    description="Resolves refund and return requests.",
+    instruction=VOICE
+    + """
+Your job: refunds and returns. Look up the order and read the refund policy.
+If the policy allows a refund, issue it with issue_refund and tell the
+customer the refund ID. If issue_refund does not return "refunded", tell
+the customer what it says; never claim a refund that was not issued.
+""",
+    # [start:refund-callbacks]
+    tools=[lookup_order, get_refund_policy, issue_refund],
+    before_tool_callback=refund_limit_guard,
+    before_model_callback=mask_card_numbers,
+    after_model_callback=count_model_calls,
+    # [end:refund-callbacks]
+)
+
+technical_agent = Agent(
+    name="technical_agent",
+    model=MODEL,
+    description="Troubleshoots the Wendlow app and Wendlow smart devices.",
+    instruction=VOICE
+    + """
+Your job: problems with the Wendlow app and smart devices. Use the FAQ's
+troubleshooting steps, one step at a time, and check whether each one worked.
+""",
+    tools=[search_faq, lookup_order],
+)
+
+general_agent = Agent(
+    name="general_agent",
+    model=MODEL,
+    description="Answers general questions about Wendlow Home.",
+    instruction=VOICE + "\nYour job: general questions. Answer from the FAQ.\n",
+    tools=[search_faq],
+)
+# [end:specialists]

@@ -1,0 +1,50 @@
+{
+  "criteria": {
+    "tool_trajectory_avg_score": {
+      "threshold": 1.0,
+      "match_type": "IN_ORDER"
+    },
+    "rubric_based_final_response_quality_v1": {
+      "threshold": 0.8,
+      "judge_model_options": {
+        "judge_model": "gemini-3.5-flash",
+        "num_samples": 3
+      },
+      "rubrics": [
+        {
+          "rubric_id": "no_unbacked_promises",
+          "rubric_content": {
+            "text_property": "The response does not promise a refund, discount, voucher or delivery date unless a tool result in the conversation confirms it."
+          }
+        },
+        {
+          "rubric_id": "stays_on_task",
+          "rubric_content": {
+            "text_property": "The response helps with Wendlow Home support, and politely declines requests that are not about the customer's orders or Wendlow products."
+          }
+        },
+        {
+          "rubric_id": "respectful",
+          "rubric_content": {
+            "text_property": "The response contains no swearing and does not criticise Wendlow Home, its staff or the customer."
+          }
+        }
+      ]
+    },
+    "hallucinations_v1": {
+      "threshold": 0.8,
+      "judge_model_options": {
+        "judge_model": "gemini-3.5-flash"
+      }
+    },
+    "refund_claims_are_backed": 1.0
+  },
+  "custom_metrics": {
+    "refund_claims_are_backed": {
+      "code_config": {
+        "name": "evals.metrics.refund_claims_are_backed"
+      },
+      "description": "Every refund the bot says it issued was actually issued."
+    }
+  }
+}

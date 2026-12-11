@@ -1,0 +1,147 @@
+"""The agents of Wendlow Home's support bot: one job each (Chapter 5)."""
+
+from pathlib import Path
+from typing import Literal
+
+from google.adk import Agent
+from google.adk.code_executors import BuiltInCodeExecutor
+from google.adk.planners import BuiltInPlanner
+from google.adk.skills import load_skill_from_dir
+from google.adk.tools import load_artifacts, load_memory, preload_memory
+from google.adk.tools.agent_tool import AgentTool
+from google.adk.tools.skill_toolset import SkillToolset
+from google.genai import types
+from pydantic import BaseModel, Field
+
+from .callbacks import count_model_calls, mask_card_numbers, refund_limit_guard
+from .models import fast_model, general_model, standard_model
+from .tools import (
+    get_refund_policy,
+    issue_refund,
+    lookup_order,
+    quote_partial_return,
+    refund_partial_return,
+    search_faq,
+)
+
+VOICE = """
+You work in customer support for Wendlow Home, an online shop that sells
+furniture, kitchenware, small appliances and home decor.
+
+Customer: {user:customer_name?}
+Order mentioned: {order_id?}
+Customer's open tickets: {user:open_tickets?}
+
+How you sound: warm, calm and brief. Use the customer's first name if you
+know it. Apologise once when something has gone wrong, then focus on fixing it.
+Answer from Wendlow Home's own information, never from memory. If your tools
+do not answer the question, say so and offer to pass it to the support team.
+Never promise a refund, a discount, a voucher or a delivery date.
+"""
+
+
+# [start:classifier]
+class RequestType(BaseModel):
+    """The kind of request a customer's message is."""
+
+    category: Literal["refund", "technical", "general"] = Field(
+        description=(
+            "refund: returns, refunds, damaged or wrong items. "
+            "technical: the Wendlow app or a smart device not working. "
+            "general: anything else."
+        )
+    )
+
+
+classifier = Agent(
+    name="classifier",
+    model=fast_model,
+    description="Sorts a customer's message into one kind of request.",
+    instruction="Classify the customer's message. Reply only with the category.",
+    output_schema=RequestType,
+    include_contents="none",
+)
+# [end:classifier]
+
+# [start:calculator]
+calculator = Agent(
+    name="calculator",
+    model=standard_model,
+    description="Does arithmetic exactly by writing and running Python code.",
+    instruction="Answer the calculation by writing and running Python code. Use Decimal for money.",
+    code_executor=BuiltInCodeExecutor(),  # a built-in tool: it must be alone in its agent
+)
+# [end:calculator]
+
+# [start:skills]
+SKILLS = Path(__file__).parent / "skills"
+returns_skills = SkillToolset(skills=[load_skill_from_dir(SKILLS / "partial-returns")])
+# [end:skills]
+
+# [start:specialists]
+refund_agent = Agent(
+    name="refund_agent",
+    model=standard_model,
+    description="Resolves refund and return requests.",
+    instruction=VOICE
+    + """
+Your job: refunds and returns. Look up the order and read the refund policy.
+For damaged items, ask the customer to upload a photo; you can look at
+uploaded files with load_artifacts. For part of an order, follow the
+partial-returns skill; never calculate refunds yourself.
+If the policy allows a refund, issue it with issue_refund and tell the
+customer the refund ID. If issue_refund does not return "refunded", tell
+the customer what it says; never claim a refund that was not issued.
+""",
+    # [start:refund-tools]
+    tools=[
+        lookup_order,
+        get_refund_policy,
+        quote_partial_return,  # always exact: Wendlow Home's own rules, in code
+        refund_partial_return,  # the procedure, in code: quote, then refund
+        AgentTool(agent=calculator),  # if needed: any other sum the model must check
+        issue_refund,
+        load_artifacts,
+        returns_skills,  # how to talk a customer through a partial return
+    ],
+    # [end:refund-tools]
+    # [start:planner]
+    planner=BuiltInPlanner(
+        thinking_config=types.ThinkingConfig(include_thoughts=True, thinking_budget=1024)
+    ),
+    # [end:planner]
+    # [start:refund-callbacks]
+    before_tool_callback=refund_limit_guard,
+    before_model_callback=mask_card_numbers,
+    after_model_callback=count_model_calls,
+    # [end:refund-callbacks]
+)
+
+technical_agent = Agent(
+    name="technical_agent",
+    model=standard_model,
+    description="Troubleshoots the Wendlow app and Wendlow smart devices.",
+    instruction=VOICE
+    + """
+Your job: problems with the Wendlow app and smart devices. Use the FAQ's
+troubleshooting steps, one step at a time, and check whether each one worked.
+If past conversations show the customer has had this problem before, say so,
+and do not repeat steps that already failed.
+""",
+    # [start:technical-memory]
+    tools=[search_faq, lookup_order, preload_memory],
+    # [end:technical-memory]
+)
+
+general_agent = Agent(
+    name="general_agent",
+    model=general_model,
+    description="Answers general questions about Wendlow Home.",
+    instruction=VOICE
+    + "\nYour job: general questions. Answer from the FAQ. If the customer refers to"
+    + " an earlier conversation, search it with load_memory.\n",
+    # [start:general-memory]
+    tools=[search_faq, load_memory],
+    # [end:general-memory]
+)
+# [end:specialists]

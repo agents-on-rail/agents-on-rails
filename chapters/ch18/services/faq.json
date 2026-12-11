@@ -1,0 +1,14 @@
+[
+  {"q": "How long does a refund take?", "a": "Once a refund is approved, the money reaches the original payment method within 7 working days."},
+  {"q": "What is your returns window?", "a": "You can return most items within 30 days of delivery."},
+  {"q": "My item arrived damaged. What should I do?", "a": "Send us the order number and a photo of the damage. Damaged items are refunded in full, with no restocking fee."},
+  {"q": "Can I return something I simply don't want?", "a": "Yes, within 30 days of delivery. A 5% restocking fee applies to change-of-mind returns."},
+  {"q": "Do you charge for delivery?", "a": "No. Delivery is free on every order."},
+  {"q": "Do you charge for returns?", "a": "Returning a damaged item is free. For change-of-mind returns, a 5% restocking fee is deducted from the refund."},
+  {"q": "Which countries do you deliver to?", "a": "We deliver to the UK, the US, most of the EU and India."},
+  {"q": "How do I care for stoneware mugs?", "a": "Pebble stoneware mugs are dishwasher and microwave safe. Avoid sudden temperature changes."},
+  {"q": "The Wendlow app will not pair with my kettle.", "a": "Update the app, switch the kettle off and on, and hold the pairing button for five seconds. If it still fails, contact support with your order number."},
+  {"q": "Can I change my delivery address?", "a": "Yes, until the order has been dispatched. Contact support with your order number."},
+  {"q": "Do you sell gift cards?", "a": "Not at the moment."},
+  {"q": "How do I delete my account and data?", "a": "Ask support to delete your account. We confirm by email and delete your data within 30 days, except what the law requires us to keep."}
+]

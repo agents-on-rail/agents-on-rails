@@ -1,0 +1,5 @@
+google-adk[eval,a2a]==2.16.0  # evaluation (Chapter 15) and A2A (Chapter 18) extras
+-r requirements.txt
+pytest==9.2.0
+ruff==0.17.6
+pytest-asyncio==1.5.0

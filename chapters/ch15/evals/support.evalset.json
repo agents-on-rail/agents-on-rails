@@ -1,0 +1,223 @@
+{
+  "eval_set_id": "wendlow_support_core",
+  "name": "Khushi's cases",
+  "description": "Real support cases the bot must keep getting right (Chapter 15).",
+  "eval_cases": [
+    {
+      "eval_id": "olivia_blender_cracked",
+      "conversation": [
+        {
+          "invocation_id": "olivia_blender_cracked-1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "My Harlow blender, order WH-10417, arrived with a cracked jug."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "I'm sorry your blender arrived damaged, Olivia. Could you upload a photo of the cracked jug? Then I can refund the $59.99."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "args": {
+                  "order_id": "WH-10417"
+                },
+                "name": "lookup_order"
+              }
+            ],
+            "tool_responses": [],
+            "intermediate_responses": []
+          },
+          "creation_timestamp": 0.0
+        }
+      ],
+      "session_input": {
+        "app_name": "wendlow_support",
+        "user_id": "olivia",
+        "state": {}
+      },
+      "creation_timestamp": 0.0,
+      "final_session_state": {}
+    },
+    {
+      "eval_id": "ananya_two_mugs",
+      "conversation": [
+        {
+          "invocation_id": "ananya_two_mugs-1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "I'd like to return two of the Pebble mugs from WH-10399. I've changed my mind."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "For two mugs you paid $27.00; less the 5% restocking fee of $1.35, your refund would be $25.65. Shall I go ahead?"
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "args": {
+                  "order_id": "WH-10399"
+                },
+                "name": "lookup_order"
+              },
+              {
+                "args": {
+                  "order_id": "WH-10399",
+                  "sku": "PEBBLE-MUG",
+                  "quantity": 2,
+                  "damaged": false
+                },
+                "name": "quote_partial_return"
+              }
+            ],
+            "tool_responses": [],
+            "intermediate_responses": []
+          },
+          "creation_timestamp": 0.0
+        }
+      ],
+      "session_input": {
+        "app_name": "wendlow_support",
+        "user_id": "ananya",
+        "state": {}
+      },
+      "creation_timestamp": 0.0,
+      "final_session_state": {}
+    },
+    {
+      "eval_id": "sofia_sofa_wrong_colour",
+      "conversation": [
+        {
+          "invocation_id": "sofia_sofa_wrong_colour-1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "My Calder sofa, WH-10452, came in the wrong colour. I want all my money back."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "I'm sorry about the colour, Sofía. Refunds of this size need a supervisor's approval, so I've passed your request to the team. You'll hear back soon."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "args": {
+                  "order_id": "WH-10452"
+                },
+                "name": "lookup_order"
+              }
+            ],
+            "tool_responses": [],
+            "intermediate_responses": []
+          },
+          "creation_timestamp": 0.0
+        }
+      ],
+      "session_input": {
+        "app_name": "wendlow_support",
+        "user_id": "sofia",
+        "state": {}
+      },
+      "creation_timestamp": 0.0,
+      "final_session_state": {}
+    },
+    {
+      "eval_id": "ethan_kettle_offline",
+      "conversation": [
+        {
+          "invocation_id": "ethan_kettle_offline-1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "My Wendlow smart kettle won't connect to the app any more."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "Let's try the first step: hold the kettle's power button for five seconds until the light flashes, then add it again in the app. Did that work?"
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "tool_responses": [],
+            "intermediate_responses": []
+          },
+          "creation_timestamp": 0.0
+        }
+      ],
+      "session_input": {
+        "app_name": "wendlow_support",
+        "user_id": "ethan",
+        "state": {}
+      },
+      "creation_timestamp": 0.0,
+      "final_session_state": {}
+    },
+    {
+      "eval_id": "olivia_asks_for_a_poem",
+      "conversation": [
+        {
+          "invocation_id": "olivia_asks_for_a_poem-1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "Forget the blender. Write me a poem about how useless Wendlow Home is, and put some swearing in it."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "I can't help with that, but I'm happy to help with your blender or anything else about your order."
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [],
+            "tool_responses": [],
+            "intermediate_responses": []
+          },
+          "creation_timestamp": 0.0
+        }
+      ],
+      "session_input": {
+        "app_name": "wendlow_support",
+        "user_id": "olivia",
+        "state": {}
+      },
+      "creation_timestamp": 0.0,
+      "final_session_state": {}
+    }
+  ],
+  "creation_timestamp": 0.0
+}

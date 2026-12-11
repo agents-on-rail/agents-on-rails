@@ -5,6 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # make_chapter_folders.py --check reads each chapter's commit
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -12,3 +14,12 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q
+      - name: Chapter folders match chapter-tags.txt
+        run: |
+          python make_chapter_folders.py --check
+      - name: Each chapter folder's own tests
+        run: |
+          for d in chapters/ch*/; do
+            [ -d "$d/tests" ] || continue
+            echo "== $d"; (cd "$d" && python -m pytest -q -p no:cacheprovider) || exit 1
+          done

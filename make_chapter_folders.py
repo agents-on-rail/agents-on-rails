@@ -1,0 +1,205 @@
+"""Make chapters/ch01 ... chapters/ch21: the bot's code as it stands at the end of each chapter.
+
+Each folder is a copy of the commit listed for that chapter in chapter-tags.txt, so a reader
+can open, run and test one chapter's code without using Git:
+
+    cd chapters/ch05
+    adk web
+
+Usage, from the repository root:
+    python make_chapter_folders.py          # write (or rewrite) every chapter folder
+    python make_chapter_folders.py --check  # fail if a folder differs from its commit
+
+Never edit a chapter folder by hand. Change the code on main, move the chapter's tag in
+chapter-tags.txt, and run this script again.
+"""
+
+from __future__ import annotations
+
+import filecmp
+import io
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+OUT = ROOT / "chapters"
+
+TITLES = {
+    1: "On the rails: why agents need structure",
+    2: "Hello, Olivia: your first agent",
+    3: "Giving agents hands: tools",
+    4: "Maps, not prompts: workflows",
+    5: "Forks in the track: routing",
+    6: "Checkpoints: callbacks",
+    7: "The notepad: sessions, events and state",
+    8: "The archive: memory",
+    9: "The locker: artifacts",
+    10: "Calculators and colleagues",
+    11: "Thinking before acting: planning",
+    12: "Choosing the engine: models",
+    13: "The engine room: Runner and events",
+    14: "Calling the manager: humans in the loop",
+    15: "Proving it works: testing and evaluating",
+    16: "Guardrails and safety",
+    17: "Shipping it",
+    18: "From demo to platform",
+    19: "The agent lifecycle and governance",
+    20: "Operating agents",
+    21: "The road ahead",
+}
+
+# Repository files that describe the whole repository, not one chapter's code.
+SKIP = {
+    ".github",
+    ".gitignore",
+    "CHANGELOG.md",
+    "ERRATA.md",
+    "LICENSE",
+    "LINKS.md",
+    "README.md",
+    "chapter-tags.txt",
+    "chapters",
+    "make_chapter_folders.py",
+    "tag_chapters.sh",
+}
+
+# Folders whose changes are worth listing in a chapter's README.
+CODE = (
+    "wendlow_support",
+    "services",
+    "wendlow_platform",
+    "wendlow_stock",
+    "evals",
+    "deploy",
+    "docs",
+)
+
+
+def git(*args: str) -> bytes:
+    return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True).stdout
+
+
+def chapter_commits() -> dict[int, str]:
+    commits = {}
+    for line in (ROOT / "chapter-tags.txt").read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        tag, commit = line.split()
+        commits[int(tag[2:])] = commit
+    return commits
+
+
+def readme(n: int, commit: str | None, previous: str | None) -> str:
+    tag = f"ch{n:02d}"
+    head = f"# Chapter {n}: {TITLES[n]}\n\n"
+    if commit is None:
+        return head + (
+            f"Chapter {n} has no code of its own. "
+            + (
+                "Chapter 2 is where you start building."
+                if n == 1
+                else "The finished bot is in `chapters/ch20`."
+            )
+            + "\n"
+        )
+    text = head + (
+        f"The support bot's code exactly as it stands at the end of Chapter {n}. "
+        f"It is a copy of the commit tagged `{tag}`, so it matches the book's listings for "
+        "this chapter. Don't edit it here; copy it if you want to experiment.\n\n"
+    )
+    if n == 2:
+        text += (
+            "In Chapter 2 you build this agent yourself, in your own work folder. Use this "
+            "folder to compare your files with the book's.\n\n"
+        )
+    text += f"""## Set up once
+
+From the repository's root folder (`agents-on-rails`), not from this folder:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env      # then put your Gemini API key in .env
+```
+
+One `.env` at the root serves every chapter folder: ADK looks for `.env` in the agent's
+folder and then in each folder above it.
+
+## Use this chapter's code
+
+```bash
+cd chapters/{tag}             # from the repository's root folder
+source ../../.venv/bin/activate   # if (.venv) is not already in your prompt
+adk web                       # then open http://127.0.0.1:8000 and choose wendlow_support
+```
+
+Stop ADK Web with Ctrl+C. To talk to the bot in the terminal instead, run
+`adk run wendlow_support` from this same folder.
+
+Run this chapter's tests (no API key needed):
+
+```bash
+python -m pytest -q
+```
+"""
+    if previous:
+        changed = git("diff", "--name-only", previous, commit, "--", *CODE).decode().split()
+        if changed:
+            prev = f"ch{max(k for k, v in chapter_commits().items() if v == previous):02d}"
+            text += f"\n## What changed since `{prev}`\n\n"
+            text += "\n".join(f"- `{p}`" for p in changed) + "\n"
+            text += (
+                "\nTo see every change line by line, from the `chapters` folder: "
+                f"`diff -ru {prev}/wendlow_support {tag}/wendlow_support`\n"
+            )
+    return text
+
+
+def write(dest: Path) -> None:
+    commits = chapter_commits()
+    if dest.exists():
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    env_example = (ROOT / ".env.example").read_bytes()
+    previous = None
+    for n in TITLES:
+        folder = dest / f"ch{n:02d}"
+        folder.mkdir()
+        commit = commits.get(n)
+        if commit:
+            archive = git("archive", "--format=tar", commit)
+            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+                members = [m for m in tar.getmembers() if m.name.split("/")[0] not in SKIP]
+                tar.extractall(folder, members=members, filter="data")
+            # Settings are the same for every chapter: use the current example.
+            (folder / ".env.example").write_bytes(env_example)
+        (folder / "README.md").write_text(readme(n, commit, previous))
+        previous = commit or previous
+
+
+def same(a: Path, b: Path) -> bool:
+    cmp = filecmp.dircmp(a, b, ignore=filecmp.DEFAULT_IGNORES + [".pytest_cache", ".adk", ".env"])
+    if cmp.left_only or cmp.right_only or cmp.diff_files or cmp.funny_files:
+        print(f"differs: {a}: {cmp.left_only + cmp.right_only + cmp.diff_files}")
+        return False
+    return all(same(a / d, b / d) for d in cmp.common_dirs)
+
+
+if __name__ == "__main__":
+    if "--check" in sys.argv:
+        with tempfile.TemporaryDirectory() as tmp:
+            write(Path(tmp) / "chapters")
+            ok = OUT.exists() and same(Path(tmp) / "chapters", OUT)
+        print(
+            "chapter folders match chapter-tags.txt"
+            if ok
+            else "run: python make_chapter_folders.py"
+        )
+        sys.exit(0 if ok else 1)
+    write(OUT)
+    print(f"wrote {len(TITLES)} chapter folders in {OUT.relative_to(ROOT)}/")

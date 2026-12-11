@@ -63,6 +63,7 @@ SKIP = {
     "README.md",
     "chapter-tags.txt",
     "chapters",
+    "my-work",
     "make_chapter_folders.py",
     "tag_chapters.sh",
 }
@@ -109,16 +110,18 @@ def readme(n: int, commit: str | None, previous: str | None) -> str:
     text = head + (
         f"The support bot's code exactly as it stands at the end of Chapter {n}. "
         f"It is a copy of the commit tagged `{tag}`, so it matches the book's listings for "
-        "this chapter. Don't edit it here; copy it if you want to experiment.\n\n"
+        "this chapter. Don't edit it here: to experiment, copy it into `my-work` first "
+        f"(`cp -r ~/agents-on-rails/chapters/{tag} ~/agents-on-rails/my-work/{tag}`).\n\n"
     )
     if n == 2:
         text += (
-            "In Chapter 2 you build this agent yourself, in your own work folder. Use this "
+            "In Chapter 2 you build this agent yourself, in `my-work/wendlow_support`. Use this "
             "folder to compare your files with the book's.\n\n"
         )
     text += f"""## Set up once
 
-From the repository's root folder (`agents-on-rails`), not from this folder:
+Chapter 2 of the book (section 2.4) does this with you. From the repository's root
+folder (`~/agents-on-rails`), not from this folder:
 
 ```bash
 python3 -m venv .venv
@@ -127,14 +130,17 @@ pip install -r requirements-dev.txt
 cp .env.example .env      # then put your Gemini API key in .env
 ```
 
-One `.env` at the root serves every chapter folder: ADK looks for `.env` in the agent's
-folder and then in each folder above it.
+One `.env` at the root serves every chapter folder and everything in `my-work`: ADK
+looks for `.env` in the agent's folder and then in each folder above it.
 
 ## Use this chapter's code
 
+First stop any ADK Web that is still running from another folder (Ctrl+C in its
+window): only one can run at a time. Then, from any folder:
+
 ```bash
-cd chapters/{tag}             # from the repository's root folder
-source ../../.venv/bin/activate   # if (.venv) is not already in your prompt
+source ~/agents-on-rails/.venv/bin/activate
+cd ~/agents-on-rails/chapters/{tag}
 adk web                       # then open http://127.0.0.1:8000 and choose wendlow_support
 ```
 

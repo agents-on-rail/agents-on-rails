@@ -15,6 +15,7 @@ agents-on-rails/
 |   |-- ch03/      Chapter 3: tools
 |   |-- ...
 |   `-- ch20/      Chapter 20: the finished bot
+|-- my-work/      yours: Chapter 2's agent, and copies to experiment with (Git ignores it)
 |-- wendlow_support/, services/, ...   the latest code (the same as chapters/ch20)
 |-- .env.example   copy to .env here; every chapter folder uses it
 `-- requirements.txt
@@ -26,23 +27,26 @@ agents-on-rails/
 
 ## Set up once
 
-Requirements: Python 3.11 or later, and either a Gemini API key or a Google Cloud project with no key at all (the book's Appendix B, sections B.2 and B.6, shows both). On Windows, work in WSL (the Windows Subsystem for Linux).
+The book's Chapter 2 (section 2.4) walks you through this. Requirements: Python 3.11 or later, and either a Gemini API key or a Google Cloud project with no key at all (the book's Appendix B, sections B.2 and B.6, shows both). On Windows, work in WSL (the Windows Subsystem for Linux).
 
 ```bash
-git clone https://github.com/agents-on-rail/agents-on-rails.git
-cd agents-on-rails
+cd ~
+git clone https://github.com/agents-on-rail/agents-on-rails
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env      # then choose option 1 (key) or 2 (no key) in it
 ```
 
-One `.env` in the repository's root folder serves every chapter folder: ADK looks for `.env` in the agent's folder and then in each folder above it. Never commit `.env`: it holds your key, and `.gitignore` already excludes it.
+One `.env` in the repository's root folder serves every chapter folder and everything in `my-work`: ADK looks for `.env` in the agent's folder and then in each folder above it. Never commit `.env`: it holds your key, and `.gitignore` already excludes it.
 
 ## Run a chapter's code
 
+Only one ADK Web can run at a time: stop the previous one (Ctrl+C in its window) before you start another.
+
 ```bash
-cd chapters/ch05          # from the repository's root folder
+source ~/agents-on-rails/.venv/bin/activate   # from any folder
+cd ~/agents-on-rails/chapters/ch05
 adk web                   # open http://127.0.0.1:8000 and choose wendlow_support; Ctrl+C stops it
 adk run wendlow_support   # or talk to the bot in the terminal; type exit to finish
 python -m pytest -q       # this chapter's tests: no API key, no network
@@ -53,6 +57,8 @@ From Chapter 13 on, you can also run the bot from your own code, as a customer:
 ```bash
 python -m wendlow_support.client olivia   # from the chapter folder; type quit to leave
 ```
+
+To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch05 my-work/ch05`), so the book's version stays as it was and `git pull` never conflicts with your changes.
 
 Always start `adk web` and `adk run` from the chapter folder itself (the folder that contains `wendlow_support`), never from inside `wendlow_support`.
 

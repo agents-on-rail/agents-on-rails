@@ -107,7 +107,7 @@ the customer what it says; never claim a refund that was not issued.
     # [end:refund-tools]
     # [start:planner]
     planner=BuiltInPlanner(
-        thinking_config=types.ThinkingConfig(include_thoughts=True, thinking_budget=1024)
+        thinking_config=types.ThinkingConfig(include_thoughts=True, thinking_level="high")
     ),
     # [end:planner]
     # [start:refund-callbacks]

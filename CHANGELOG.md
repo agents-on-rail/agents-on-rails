@@ -2,6 +2,10 @@
 
 ## After the review edition
 
+- Chapters 11 to 20: the refund agent's planner now sets `thinking_level="high"` instead of
+  `thinking_budget=1024`. With a token budget, `gemini-3.8-flash` returned no thought
+  summaries in ADK Web; with a thinking level it does.
+- `my-work/`: the reader's own folder, ignored by Git (book section 2.4).
 - `.env.example` offers two options: a Gemini API key, or Agent Platform with no key using
   Application Default Credentials and service-account impersonation (Appendix B.6).
   `README.md` and `deploy/README.md` explain the keyless option. No code changed.

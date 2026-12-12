@@ -59,4 +59,4 @@ async def test_skill_is_offered_through_the_skill_tools():
 
 def test_refund_agent_thinks_before_acting():
     config = refund_agent.planner.thinking_config
-    assert config.include_thoughts and config.thinking_budget == 1024
+    assert config.include_thoughts and config.thinking_level == "HIGH"

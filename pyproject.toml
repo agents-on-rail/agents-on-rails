@@ -1,7 +1,8 @@
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-extend-exclude = ["my-work"]
+# chapters/ holds generated copies of the code, checked by make_chapter_folders.py --check.
+extend-exclude = ["chapters", "my-work"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

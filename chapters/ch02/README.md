@@ -31,7 +31,8 @@ cd ~/agents-on-rails/chapters/ch02
 adk web                       # then open http://127.0.0.1:8000 and choose wendlow_support
 ```
 
-Stop ADK Web with Ctrl+C. To talk to the bot in the terminal instead, run
+ADK Web's list also shows an `exercises` folder, with the exercise solutions: ignore it
+unless you're trying one. Stop ADK Web with Ctrl+C. To talk to the bot in the terminal instead, run
 `adk run wendlow_support` from this same folder.
 
 Run this chapter's tests (no API key needed):

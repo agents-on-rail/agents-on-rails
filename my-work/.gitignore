@@ -1,0 +1,5 @@
+# Everything in my-work is yours. Git ignores it, so updating the repository
+# (git pull) never touches or overwrites your work.
+*
+!.gitignore
+!README.md

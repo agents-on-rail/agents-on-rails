@@ -5,11 +5,13 @@ from google.adk import Runner
 from google.adk.sessions import InMemorySessionService
 
 from tests.fakes import ScriptedLlm, user_message
-from wendlow_support.agent import root_agent
+from wendlow_support.agent import root_agent as bot
+from wendlow_support.agents import support_agent as root_agent
 
 
 def test_root_agent_definition():
-    assert root_agent.name == "wendlow_support"
+    assert bot.name == "wendlow_support"
+    assert root_agent.name == "support_agent"
     assert "Wendlow Home" in root_agent.instruction
     assert "Never promise a refund" in root_agent.instruction
 

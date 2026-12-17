@@ -5,7 +5,7 @@ from google.adk import Runner
 from google.adk.sessions import InMemorySessionService
 
 from tests.fakes import ScriptedLlm, user_message
-from wendlow_support.agent import root_agent
+from wendlow_support.agents import support_agent as root_agent
 from wendlow_support.tools import get_refund_policy, lookup_order, search_faq
 
 

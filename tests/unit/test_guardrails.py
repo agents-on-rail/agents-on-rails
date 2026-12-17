@@ -95,6 +95,8 @@ async def test_customer_sees_the_paused_message(monkeypatch):
     from wendlow_support.client import ask, make_runner
 
     monkeypatch.setenv("WENDLOW_AGENTS_PAUSED", "1")
+    for name in ("WENDLOW_SESSION_URI", "WENDLOW_ARTIFACT_URI", "WENDLOW_MEMORY_URI"):
+        monkeypatch.delenv(name, raising=False)  # in memory, whatever this window has set
     runner = make_runner()
     session = await runner.session_service.create_session(app_name="wendlow_support", user_id="o")
     assert await ask(runner, "o", session.id, "Hello") == [PAUSED_REPLY]

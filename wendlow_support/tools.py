@@ -7,11 +7,14 @@ from pathlib import Path
 
 from google.adk.tools.tool_context import ToolContext
 
+import services
 from services import customers, faq, orders, payments
 
 from .policy import RESTOCKING_FEE_RATE, to_cents
 
-POLICY_FILE = Path(__file__).parent.parent / "services" / "policy.md"
+# Found through the services package, not this file: on Cloud Run the agent sits in
+# /app/agents/ and --extra_packages puts services in /app/ (Chapter 17).
+POLICY_FILE = Path(services.__file__).parent / "policy.md"
 
 
 # [start:search-faq]

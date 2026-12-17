@@ -155,9 +155,10 @@ Run this chapter's tests (no API key needed):
 python -m pytest -q
 ```
 
-The last line says how many tests passed, followed by `1 warning`. The warning, a
-`DeprecationWarning` that begins *Legacy A2A tracing is deprecated*, comes from the A2A
-library that ADK installs, not from the book's code. You can ignore it.
+The last line says how many tests passed, followed by a count of warnings. They come from
+libraries that ADK installs, not from the book's code: a `DeprecationWarning` that begins
+*Legacy A2A tracing is deprecated*, and from Chapter 7, on Python 3.12 or later, a few from
+`aiosqlite` that begin *Binding 1 ('?1') is a named parameter*. You can ignore them.
 """
     if previous:
         changed = git("diff", "--name-only", previous, commit, "--", *CODE).decode().split()

@@ -5,7 +5,9 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from services import faq, orders, payments
+from google.adk.tools.tool_context import ToolContext
+
+from services import customers, faq, orders, payments
 
 POLICY_FILE = Path(__file__).parent.parent / "services" / "policy.md"
 
@@ -37,7 +39,7 @@ def search_faq(question: str) -> dict:
 
 
 # [start:lookup-order]
-def lookup_order(order_id: str) -> dict:
+def lookup_order(order_id: str, tool_context: ToolContext) -> dict:
     """Look up one of the customer's orders by its order number.
 
     Use this whenever a customer mentions an order number or asks about
@@ -51,16 +53,17 @@ def lookup_order(order_id: str) -> dict:
         order: items, prices, delivery date and status.
     """
     order = orders.get_order(order_id)
-    if order is None:
+    account = customers.get_account(tool_context.user_id)
+    # Data is read as the customer would see it: someone else's order is "not found".
+    if order is None or account is None or order["customer"] != account["name"]:
         return {
             "status": "not_found",
-            "message": f"There is no order {order_id}. Ask the customer to check the number.",
+            "message": f"No order {order_id} on this customer's account. Ask them to check it.",
         }
     return {
         "status": "found",
         "order": order,
         "paid": str(orders.order_total(order)),
-        # A just-in-time instruction: guidance that arrives with the data it is about.
         "guidance": "If the customer reports damage, ask for a photo before discussing a refund.",
     }
 

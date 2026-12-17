@@ -1,5 +1,7 @@
 """Chapter 3: the tools return Wendlow Home's facts, and the agent uses them."""
 
+from types import SimpleNamespace
+
 import pytest
 from google.adk import Runner
 from google.adk.sessions import InMemorySessionService
@@ -7,6 +9,11 @@ from google.adk.sessions import InMemorySessionService
 from tests.fakes import ScriptedLlm, user_message
 from wendlow_support.agents import refund_agent as root_agent
 from wendlow_support.tools import get_refund_policy, lookup_order, search_faq
+
+
+def as_user(user_id):
+    """A stand-in for ToolContext: lookup_order only reads user_id."""
+    return SimpleNamespace(user_id=user_id)
 
 
 def test_search_faq_finds_refund_timing():
@@ -20,7 +27,7 @@ def test_search_faq_admits_when_it_has_nothing():
 
 
 def test_lookup_order_for_olivia():
-    result = lookup_order("wh-10417")
+    result = lookup_order("wh-10417", as_user("olivia"))
     assert result["status"] == "found"
     assert result["order"]["customer"] == "Olivia Bennett"
     assert result["paid"] == "59.99"
@@ -28,11 +35,13 @@ def test_lookup_order_for_olivia():
 
 
 def test_lookup_order_paid_includes_discount():
-    assert lookup_order("WH-10399")["paid"] == "67.50"  # Ananya: 5 x $15 less 10%
+    assert (
+        lookup_order("WH-10399", as_user("ananya"))["paid"] == "67.50"
+    )  # Ananya: 5 x $15 less 10%
 
 
 def test_unknown_order():
-    assert lookup_order("WH-99999")["status"] == "not_found"
+    assert lookup_order("WH-99999", as_user("olivia"))["status"] == "not_found"
 
 
 def test_policy_mentions_the_limit():
@@ -55,3 +64,11 @@ async def test_agent_calls_lookup_order():
     assert responses[0]["order"]["customer"] == "Olivia Bennett"
     # The tool result went back to the model on its second call.
     assert len(model.requests) == 2
+
+
+def test_someone_elses_order_is_not_found():
+    assert lookup_order("WH-10452", as_user("olivia"))["status"] == "not_found"
+
+
+def test_unknown_user_sees_no_orders():
+    assert lookup_order("WH-10417", as_user("stranger"))["status"] == "not_found"

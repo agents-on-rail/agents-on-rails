@@ -31,13 +31,13 @@ Only one ADK Web can run at a time: stop the previous one (Ctrl+C in its window)
 
 ```bash
 source ~/agents-on-rails/.venv/bin/activate   # from any folder
-cd ~/agents-on-rails/chapters/ch06
+cd ~/agents-on-rails/chapters/ch07
 adk web                   # open http://127.0.0.1:8000 and choose wendlow_support; Ctrl+C stops it
 adk run wendlow_support   # or talk to the bot in the terminal; type exit to finish
 python -m pytest -q       # this chapter's tests: no API key, no network
 ```
 
-To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch06 my-work/ch06`), so the book's version stays as it was and `git pull` never conflicts with your changes.
+To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch07 my-work/ch07`), so the book's version stays as it was and `git pull` never conflicts with your changes.
 
 Start `adk web` and `adk run` from the chapter folder itself (the folder that contains `wendlow_support`), not from inside `wendlow_support`.
 
@@ -45,11 +45,11 @@ Start `adk web` and `adk run` from the chapter folder itself (the folder that co
 
 | Folder | Contents | Chapters |
 | --- | --- | --- |
-| `chapters/chNN/` | The code at the end of each chapter | 2–6 |
-| `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks | 2–6 |
-| `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets, payments | 3–6 |
-| `tests/unit/` | Tests with scripted models: no API key, no network | 2–6 |
-| `exercises/chNN/` | Exercise solutions | 2–6 |
+| `chapters/chNN/` | The code at the end of each chapter | 2–7 |
+| `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks, state | 2–7 |
+| `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets, payments, customer accounts | 3–7 |
+| `tests/unit/` | Tests with scripted models: no API key, no network | 2–7 |
+| `exercises/chNN/` | Exercise solutions | 2–7 |
 | `my-work/` | Your own work, ignored by Git | all |
 
 ## Tests
@@ -60,7 +60,7 @@ From the repository's root folder, for the latest code:
 pytest
 ```
 
-Unit tests never call a model and need no key. The last line says how many passed, followed by `1 warning`: a `DeprecationWarning` that begins *Legacy A2A tracing is deprecated*, from the A2A library that ADK installs, not from the book's code. You can ignore it.
+Unit tests never call a model and need no key. The last line says how many passed, followed by a count of warnings. They come from libraries that ADK installs, not from the book's code: a `DeprecationWarning` that begins *Legacy A2A tracing is deprecated*, and from Chapter 7, on Python 3.12 or later, a few from `aiosqlite` that begin *Binding 1 ('?1') is a named parameter*. You can ignore them.
 
 ## For maintainers: how the chapter folders are made
 

@@ -22,7 +22,7 @@ async def test_every_conversation_is_logged():
     before = len(tickets.TICKETS)
     events, session = await run_once(bot, "My blender from order WH-10417 arrived cracked")
     assert len(tickets.TICKETS) == before + 1
-    assert session.state["customer_name"] == "Olivia Bennett"
+    assert session.state["user:customer_name"] == "Olivia Bennett"
     assert session.state["last_ticket"] == tickets.TICKETS[-1]["ticket_id"]
     assert texts(events, "general_agent") == ["Sorry to hear that, Olivia. Could you send a photo?"]
 
@@ -33,7 +33,7 @@ async def test_message_without_order_is_still_logged():
     before = len(tickets.TICKETS)
     _, session = await run_once(bot, "Do you charge for delivery?")
     assert len(tickets.TICKETS) == before + 1
-    assert "customer_name" not in session.state
+    assert "order_id" not in session.state
 
 
 @pytest.mark.asyncio

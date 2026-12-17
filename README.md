@@ -31,13 +31,13 @@ Only one ADK Web can run at a time: stop the previous one (Ctrl+C in its window)
 
 ```bash
 source ~/agents-on-rails/.venv/bin/activate   # from any folder
-cd ~/agents-on-rails/chapters/ch18
+cd ~/agents-on-rails/chapters/ch19
 adk web                   # open http://127.0.0.1:8000 and choose wendlow_support; Ctrl+C stops it
 adk run wendlow_support   # or talk to the bot in the terminal; type exit to finish
 python -m pytest -q       # this chapter's tests: no API key, no network
 ```
 
-To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch18 my-work/ch18`), so the book's version stays as it was and `git pull` never conflicts with your changes.
+To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch19 my-work/ch19`), so the book's version stays as it was and `git pull` never conflicts with your changes.
 
 Start `adk web` and `adk run` from the chapter folder itself (the folder that contains `wendlow_support`), not from inside `wendlow_support`.
 
@@ -45,15 +45,15 @@ Start `adk web` and `adk run` from the chapter folder itself (the folder that co
 
 | Folder | Contents | Chapters |
 | --- | --- | --- |
-| `chapters/chNN/` | The code at the end of each chapter | 2–18 |
+| `chapters/chNN/` | The code at the end of each chapter | 2–19 |
 | `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks, state, memory, artifacts, calculations, planning, skills, models, the runner, supervisor approval, guardrails, services by URI; built through the platform | 2–18 |
-| `wendlow_platform/` | The platform every App is built through: `build_app()`, the approved models, the policy plugin, the agent register | 18 |
+| `wendlow_platform/` | The platform every App is built through: `build_app()`, the approved models, the policy plugin, the agent register, the lifecycle and publish check | 18–19 |
 | `wendlow_stock/` | The warehouse team's stock agent, offered to other agents over A2A | 18 |
 | `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets, payments, customer accounts | 3–7 |
 | `evals/` | The evaluation set, criteria and a custom metric | 15 |
 | `deploy/` | Deploying the bot to Cloud Run: the script, and every step from a fresh window to clean-up | 17 |
-| `tests/unit/` | Tests with scripted models: no API key, no network | 2–18 |
-| `exercises/chNN/` | Exercise solutions | 2–18 |
+| `tests/unit/` | Tests with scripted models: no API key, no network | 2–19 |
+| `exercises/chNN/` | Exercise solutions | 2–19 |
 | `samples/` | Photos to upload when the bot asks for one: Olivia's cracked jug and Sofía's sofa | 9, 14 |
 | `my-work/` | Your own work, ignored by Git | all |
 

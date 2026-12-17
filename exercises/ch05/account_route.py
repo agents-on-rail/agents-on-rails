@@ -6,7 +6,8 @@ from google.adk import Agent, Event, Workflow
 from google.adk.workflow import DEFAULT_ROUTE
 from pydantic import BaseModel
 
-from wendlow_support.agents import MODEL, VOICE, general_agent, refund_agent, technical_agent
+from wendlow_support.agents import VOICE, general_agent, refund_agent, technical_agent
+from wendlow_support.models import standard_model
 from wendlow_support.nodes import identify_customer, log_ticket
 from wendlow_support.tools import search_faq
 
@@ -17,7 +18,7 @@ class RequestType(BaseModel):
 
 classifier = Agent(
     name="classifier",
-    model=MODEL,
+    model=standard_model,
     instruction="Classify the customer's message. account: address changes or deleting "
     "an account. Reply only with the category.",
     output_schema=RequestType,
@@ -26,7 +27,7 @@ classifier = Agent(
 
 account_agent = Agent(
     name="account_agent",
-    model=MODEL,
+    model=standard_model,
     description="Handles address changes and account deletion requests.",
     instruction=VOICE + "\nYour job: account requests. Explain the steps from the FAQ.\n",
     tools=[search_faq],

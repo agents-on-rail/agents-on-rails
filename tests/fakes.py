@@ -31,3 +31,18 @@ class ScriptedLlm(BaseLlm):
 
 def user_message(text: str) -> types.Content:
     return types.Content(role="user", parts=[types.Part(text=text)])
+
+
+class UnavailableLlm(BaseLlm):
+    """A model whose service is down: every call fails with the given HTTP status."""
+
+    model: str = "unavailable"
+    status: int = 503
+    calls: int = 0
+
+    async def generate_content_async(self, llm_request, stream=False):
+        from google.genai.errors import APIError
+
+        self.calls += 1
+        raise APIError(self.status, {"error": {"message": "unavailable", "status": "UNAVAILABLE"}})
+        yield  # makes this an async generator

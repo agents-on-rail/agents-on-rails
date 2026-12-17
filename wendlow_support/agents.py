@@ -14,6 +14,7 @@ from google.genai import types
 from pydantic import BaseModel, Field
 
 from .callbacks import count_model_calls, mask_card_numbers, refund_limit_guard
+from .models import fast_model, general_model, standard_model
 from .tools import (
     get_refund_policy,
     issue_refund,
@@ -22,8 +23,6 @@ from .tools import (
     refund_partial_return,
     search_faq,
 )
-
-MODEL = "gemini-flash-latest"
 
 VOICE = """
 You work in customer support for Wendlow Home, an online shop that sells
@@ -56,7 +55,7 @@ class RequestType(BaseModel):
 
 classifier = Agent(
     name="classifier",
-    model=MODEL,
+    model=fast_model,
     description="Sorts a customer's message into one kind of request.",
     instruction="Classify the customer's message. Reply only with the category.",
     output_schema=RequestType,
@@ -67,7 +66,7 @@ classifier = Agent(
 # [start:calculator]
 calculator = Agent(
     name="calculator",
-    model=MODEL,
+    model=standard_model,
     description="Does arithmetic exactly by writing and running Python code.",
     instruction="Answer the calculation by writing and running Python code. Use Decimal for money.",
     code_executor=BuiltInCodeExecutor(),  # a built-in tool: it must be alone in its agent
@@ -82,7 +81,7 @@ returns_skills = SkillToolset(skills=[load_skill_from_dir(SKILLS / "partial-retu
 # [start:specialists]
 refund_agent = Agent(
     name="refund_agent",
-    model=MODEL,
+    model=standard_model,
     description="Resolves refund and return requests.",
     instruction=VOICE
     + """
@@ -120,7 +119,7 @@ the customer what it says; never claim a refund that was not issued.
 
 technical_agent = Agent(
     name="technical_agent",
-    model=MODEL,
+    model=standard_model,
     description="Troubleshoots the Wendlow app and Wendlow smart devices.",
     instruction=VOICE
     + """
@@ -136,7 +135,7 @@ and do not repeat steps that already failed.
 
 general_agent = Agent(
     name="general_agent",
-    model=MODEL,
+    model=general_model,
     description="Answers general questions about Wendlow Home.",
     instruction=VOICE
     + "\nYour job: general questions. Answer from the FAQ. If the customer refers to"

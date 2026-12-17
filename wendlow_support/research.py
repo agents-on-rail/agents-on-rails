@@ -9,10 +9,12 @@ from google.adk import Agent
 from google.adk.tools import google_search
 from google.adk.tools.agent_tool import AgentTool
 
+from .models import standard_model
+
 # [start:search-agent]
 web_research = Agent(
     name="web_research",
-    model="gemini-flash-latest",
+    model=standard_model,
     description="Answers questions about public, current information by searching the web.",
     instruction="Answer briefly from the search results and name your sources.",
     tools=[google_search],

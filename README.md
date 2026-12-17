@@ -31,13 +31,13 @@ Only one ADK Web can run at a time: stop the previous one (Ctrl+C in its window)
 
 ```bash
 source ~/agents-on-rails/.venv/bin/activate   # from any folder
-cd ~/agents-on-rails/chapters/ch12
+cd ~/agents-on-rails/chapters/ch13
 adk web                   # open http://127.0.0.1:8000 and choose wendlow_support; Ctrl+C stops it
 adk run wendlow_support   # or talk to the bot in the terminal; type exit to finish
 python -m pytest -q       # this chapter's tests: no API key, no network
 ```
 
-To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch12 my-work/ch12`), so the book's version stays as it was and `git pull` never conflicts with your changes.
+To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch13 my-work/ch13`), so the book's version stays as it was and `git pull` never conflicts with your changes.
 
 Start `adk web` and `adk run` from the chapter folder itself (the folder that contains `wendlow_support`), not from inside `wendlow_support`.
 
@@ -45,11 +45,11 @@ Start `adk web` and `adk run` from the chapter folder itself (the folder that co
 
 | Folder | Contents | Chapters |
 | --- | --- | --- |
-| `chapters/chNN/` | The code at the end of each chapter | 2–12 |
-| `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks, state, memory, artifacts, calculations, planning, skills, models | 2–12 |
+| `chapters/chNN/` | The code at the end of each chapter | 2–13 |
+| `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks, state, memory, artifacts, calculations, planning, skills, models, the runner | 2–13 |
 | `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets, payments, customer accounts | 3–7 |
-| `tests/unit/` | Tests with scripted models: no API key, no network | 2–12 |
-| `exercises/chNN/` | Exercise solutions | 2–12 |
+| `tests/unit/` | Tests with scripted models: no API key, no network | 2–13 |
+| `exercises/chNN/` | Exercise solutions | 2–13 |
 | `samples/` | Files to upload while you try the bot, such as the photo of Olivia's cracked jug | 9 |
 | `my-work/` | Your own work, ignored by Git | all |
 

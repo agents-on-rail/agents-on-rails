@@ -1,0 +1,5 @@
+# Installed into the Cloud Run image by `adk deploy cloud_run` (Chapter 17). The image gets
+# ADK without its database extra, and sessions live in PostgreSQL, which needs SQLAlchemy
+# and an asynchronous driver. Local runs don't read this file.
+sqlalchemy[asyncio]>=2,<3
+asyncpg==0.32.0

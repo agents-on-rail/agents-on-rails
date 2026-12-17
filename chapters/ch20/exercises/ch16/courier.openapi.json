@@ -1,0 +1,29 @@
+{
+  "openapi": "3.0.3",
+  "info": {"title": "Wendlow courier tracking (fictional)", "version": "1.0.0"},
+  "servers": [{"url": "https://courier.wendlowhome.example/v1"}],
+  "paths": {
+    "/parcels/{trackingNumber}": {
+      "get": {
+        "operationId": "getParcelStatus",
+        "summary": "Where a parcel is now, and when it is expected.",
+        "parameters": [
+          {"name": "trackingNumber", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {"200": {"description": "The parcel's status"}}
+      }
+    },
+    "/parcels/{trackingNumber}/redirect": {
+      "post": {
+        "operationId": "redirectParcel",
+        "summary": "Send a parcel to a different address.",
+        "parameters": [
+          {"name": "trackingNumber", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {"content": {"application/json": {"schema": {
+          "type": "object", "properties": {"address": {"type": "string"}}}}}},
+        "responses": {"200": {"description": "Redirected"}}
+      }
+    }
+  }
+}

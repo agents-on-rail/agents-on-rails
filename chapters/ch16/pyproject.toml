@@ -1,0 +1,14 @@
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# chapters/ holds generated copies of the code, checked by make_chapter_folders.py --check.
+extend-exclude = ["chapters", "my-work"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["UP017"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit", "exercises"]
+asyncio_mode = "strict"
+asyncio_default_fixture_loop_scope = "function"

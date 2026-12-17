@@ -31,13 +31,13 @@ Only one ADK Web can run at a time: stop the previous one (Ctrl+C in its window)
 
 ```bash
 source ~/agents-on-rails/.venv/bin/activate   # from any folder
-cd ~/agents-on-rails/chapters/ch15
+cd ~/agents-on-rails/chapters/ch16
 adk web                   # open http://127.0.0.1:8000 and choose wendlow_support; Ctrl+C stops it
 adk run wendlow_support   # or talk to the bot in the terminal; type exit to finish
 python -m pytest -q       # this chapter's tests: no API key, no network
 ```
 
-To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch15 my-work/ch15`), so the book's version stays as it was and `git pull` never conflicts with your changes.
+To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch16 my-work/ch16`), so the book's version stays as it was and `git pull` never conflicts with your changes.
 
 Start `adk web` and `adk run` from the chapter folder itself (the folder that contains `wendlow_support`), not from inside `wendlow_support`.
 
@@ -45,12 +45,12 @@ Start `adk web` and `adk run` from the chapter folder itself (the folder that co
 
 | Folder | Contents | Chapters |
 | --- | --- | --- |
-| `chapters/chNN/` | The code at the end of each chapter | 2–15 |
-| `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks, state, memory, artifacts, calculations, planning, skills, models, the runner, supervisor approval | 2–14 |
+| `chapters/chNN/` | The code at the end of each chapter | 2–16 |
+| `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks, state, memory, artifacts, calculations, planning, skills, models, the runner, supervisor approval, guardrails | 2–16 |
 | `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets, payments, customer accounts | 3–7 |
 | `evals/` | The evaluation set, criteria and a custom metric | 15 |
-| `tests/unit/` | Tests with scripted models: no API key, no network | 2–15 |
-| `exercises/chNN/` | Exercise solutions | 2–15 |
+| `tests/unit/` | Tests with scripted models: no API key, no network | 2–16 |
+| `exercises/chNN/` | Exercise solutions | 2–16 |
 | `samples/` | Photos to upload when the bot asks for one: Olivia's cracked jug and Sofía's sofa | 9, 14 |
 | `my-work/` | Your own work, ignored by Git | all |
 
@@ -64,7 +64,7 @@ pytest
 
 Unit tests never call a model and need no key. The last line says how many passed, followed by a count of warnings. They come from libraries that ADK installs, not from the book's code: a `DeprecationWarning` that begins *Legacy A2A tracing is deprecated*, and from Chapter 7, on Python 3.12 or later, a few from `aiosqlite` that begin *Binding 1 ('?1') is a named parameter*. You can ignore them.
 
-To evaluate the bot against a real model (Chapter 15), from `chapters/ch15` or a later chapter folder. It calls Gemini, so it needs your key:
+To evaluate the bot against a real model (Chapter 15), from `chapters/ch16` or a later chapter folder. It calls Gemini, so it needs your key:
 
 ```bash
 PYTHONPATH=. adk eval wendlow_support evals/support.evalset.json \

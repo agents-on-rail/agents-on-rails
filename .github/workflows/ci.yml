@@ -15,9 +15,12 @@ jobs:
       - run: ruff format --check .
       - run: pytest -q
       - name: Chapter folders match chapter-tags.txt
+        # A chapter's tag points at its code commit; the next commit regenerates chapters/.
+        if: github.ref_type != 'tag'
         run: |
           python make_chapter_folders.py --check
       - name: Each chapter folder's own tests
+        if: github.ref_type != 'tag'
         run: |
           for d in chapters/ch*/; do
             [ -d "$d/tests" ] || continue

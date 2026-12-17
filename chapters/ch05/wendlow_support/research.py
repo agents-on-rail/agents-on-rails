@@ -1,0 +1,22 @@
+"""Chapter 3: grounding with Google Search, kept apart from the support bot.
+
+Google Search is a built-in tool. ADK's documentation says a built-in tool must be the
+only tool in its agent, so it lives in its own agent and is offered to others as a tool.
+The support bot does not use it: Wendlow Home's answers must come from Wendlow Home's data.
+"""
+
+from google.adk import Agent
+from google.adk.tools import google_search
+from google.adk.tools.agent_tool import AgentTool
+
+# [start:search-agent]
+web_research = Agent(
+    name="web_research",
+    model="gemini-flash-latest",
+    description="Answers questions about public, current information by searching the web.",
+    instruction="Answer briefly from the search results and name your sources.",
+    tools=[google_search],
+)
+
+web_research_tool = AgentTool(agent=web_research)
+# [end:search-agent]

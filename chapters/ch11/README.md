@@ -51,4 +51,4 @@ libraries that ADK installs, not from the book's code: a `DeprecationWarning` th
 - `wendlow_support/skills/partial-returns/SKILL.md`
 - `wendlow_support/tools.py`
 
-To see every change line by line, from the `chapters` folder: `diff -ru -x __pycache__ -x .adk ch10/wendlow_support ch11/wendlow_support`
+To see every change line by line, new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch10 ch11`

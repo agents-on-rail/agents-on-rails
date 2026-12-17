@@ -51,4 +51,4 @@ libraries that ADK installs, not from the book's code: a `DeprecationWarning` th
 - `wendlow_support/nodes.py`
 - `wendlow_support/patterns.py`
 
-To see every change line by line, from the `chapters` folder: `diff -ru -x __pycache__ -x .adk ch04/wendlow_support ch05/wendlow_support`
+To see every change line by line, new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch04 ch05`

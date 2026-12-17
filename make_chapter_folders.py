@@ -168,8 +168,8 @@ libraries that ADK installs, not from the book's code: a `DeprecationWarning` th
             text += f"\n## What changed since `{prev}`\n\n"
             text += "\n".join(f"- `{p}`" for p in changed) + "\n"
             text += (
-                "\nTo see every change line by line, from the `chapters` folder: "
-                f"`diff -ru -x __pycache__ -x .adk {prev}/wendlow_support {tag}/wendlow_support`\n"
+                "\nTo see every change line by line, new files included, from the `chapters` "
+                f"folder: `diff -ruN -x __pycache__ -x .adk -x README.md {prev} {tag}`\n"
             )
     return text
 

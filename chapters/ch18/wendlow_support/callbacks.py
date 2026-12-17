@@ -1,0 +1,93 @@
+"""Callbacks: checkpoints that run at fixed points, whatever the model decides (Chapter 6)."""
+
+from __future__ import annotations
+
+import re
+from decimal import Decimal, InvalidOperation
+
+from google.adk.agents.callback_context import CallbackContext
+from google.adk.models.llm_request import LlmRequest
+from google.adk.models.llm_response import LlmResponse
+from google.adk.tools.base_tool import BaseTool
+from google.adk.tools.tool_context import ToolContext
+
+from .policy import REFUND_LIMIT
+from .tools import quote_partial_return
+
+REFUND_TOOLS = {"issue_refund", "refund_partial_return"}
+
+
+# [start:refund-amount]
+def refund_amount(tool_name: str, args: dict, tool_context: ToolContext) -> Decimal | None:
+    """The amount a refund tool is about to pay, or None if we cannot tell."""
+    try:
+        if tool_name == "refund_partial_return":  # no amount argument: work it out
+            quote = quote_partial_return(
+                args.get("order_id"),
+                args.get("sku"),
+                int(args.get("quantity")),
+                bool(args.get("damaged")),
+                tool_context,
+            )
+            return Decimal(quote["refund"]) if quote["status"] == "quoted" else None
+        return Decimal(str(args.get("amount")))
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+
+
+# [end:refund-amount]
+
+
+# [start:refund-guard]
+def refund_limit_guard(tool: BaseTool, args: dict, tool_context: ToolContext) -> dict | None:
+    """Before every tool call: stop any refund above the limit, or any amount we cannot read."""
+    if tool.name not in REFUND_TOOLS:
+        return None  # not a refund: let the call go ahead
+    amount = refund_amount(tool.name, args, tool_context)
+    if amount is None or amount > REFUND_LIMIT:  # fail closed
+        tool_context.state["pending_refund"] = {
+            "tool": tool.name,
+            "args": dict(args),
+            "order_id": args.get("order_id"),
+            "amount": str(amount if amount is not None else args.get("amount")),
+        }
+        return {
+            "status": "blocked",
+            "message": (
+                f"Refunds above ${REFUND_LIMIT} need a supervisor's approval. Tell the "
+                "customer the request has been passed to the team; do not say it is refunded."
+            ),
+        }
+    return None
+
+
+# [end:refund-guard]
+
+
+# [start:mask-cards]
+CARD = re.compile(r"\b(?:\d[ -]?){12,15}(\d{4})\b")
+
+
+def mask_card_numbers(callback_context: CallbackContext, llm_request: LlmRequest) -> None:
+    """Before every model call: replace anything that looks like a card number."""
+    for content in llm_request.contents or []:
+        for part in content.parts or []:
+            if part.text:
+                part.text = CARD.sub(r"[card ending \1]", part.text)
+    return None  # carry on with the (edited) request
+
+
+# [end:mask-cards]
+
+
+# [start:log-usage]
+def count_model_calls(
+    callback_context: CallbackContext, llm_response: LlmResponse
+) -> LlmResponse | None:
+    """After every model call: count calls in this session, for cost tracking."""
+    state = callback_context.state
+    state["model_calls"] = state.get("model_calls", 0) + 1
+    return None  # keep the model's response as it is
+
+
+# [end:log-usage]

@@ -1,0 +1,89 @@
+"""A supervisor approves refunds that the guard stopped (Chapter 14)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from google.adk import Context, Event
+from google.adk.events import RequestInput
+from google.genai import types
+from pydantic import BaseModel, ValidationError
+
+from .nodes import message_text
+from .tools import issue_refund, refund_partial_return
+
+# [start:decision]
+SUPERVISORS = {"khushi"}  # in production: a group in your identity system, not a set in code
+
+
+class Decision(BaseModel):
+    """What the supervisor sends back."""
+
+    approved: bool
+    supervisor: str
+    note: str | None = None
+
+
+# [end:decision]
+
+
+# [start:ask-supervisor]
+async def ask_supervisor(ctx: Context, node_input: Any):
+    """After the refund agent: if the guard stopped a refund, pause for a supervisor."""
+    pending = ctx.state.get("pending_refund")
+    if not pending:
+        yield Event(output=node_input)  # nothing to approve: carry on
+        return
+    yield RequestInput(
+        message=f"Approve a refund of ${pending['amount']} on order {pending['order_id']}?",
+        payload=pending,  # what was stopped, exactly as the guard recorded it
+        response_schema=Decision,
+    )
+
+
+# [end:ask-supervisor]
+
+# [start:settle-refund]
+REFUND_TOOLS = {"issue_refund": issue_refund, "refund_partial_return": refund_partial_return}
+
+
+def reply(text: str, **state) -> Event:
+    """A message the customer will see, and the state changes that go with it."""
+    content = types.Content(role="model", parts=[types.Part(text=text)])
+    return Event(output=text, content=content, state=state)
+
+
+async def settle_refund(ctx: Context, node_input: Any):
+    """Carry out the supervisor's decision; refuse anything that is not a valid one."""
+    pending = ctx.state.get("pending_refund")
+    if not pending:
+        yield Event(output=message_text(node_input))  # no approval was needed
+        return
+    try:
+        decision = Decision.model_validate(node_input)
+    except ValidationError:
+        decision = None
+    valid = (
+        decision is not None
+        and decision.supervisor in SUPERVISORS
+        and decision.supervisor != ctx.user_id  # nobody approves their own refund
+    )
+    record = {**pending, "decision": decision.model_dump() if decision else None}
+    if not (valid and decision.approved):
+        yield reply(
+            "Our team has reviewed your request and could not approve this refund. "
+            "A colleague will email you with the reasons.",
+            pending_refund=None,
+            last_refund_decision={**record, "outcome": "declined" if valid else "invalid"},
+        )
+        return
+    tool = REFUND_TOOLS[pending["tool"]]
+    result = await tool(**pending["args"], tool_context=ctx)  # all the tool's own checks run
+    if result.get("status") != "refunded":
+        text = "Your refund was approved, but could not be issued yet: " + result.get("message", "")
+    else:
+        text = f"Good news: your refund of ${result['amount']} is approved ({result['refund_id']})."
+    yield reply(text, pending_refund=None, last_refund_decision={**record, "outcome": result})
+
+
+# [end:settle-refund]

@@ -7,6 +7,7 @@ from google.adk.apps.app import ResumabilityConfig
 from google.adk.artifacts import InMemoryArtifactService
 from google.adk.sessions import InMemorySessionService
 from google.adk.workflow._errors import WorkflowDataError
+from google.genai import types
 
 from services import payments
 from tests.fakes import ScriptedLlm
@@ -14,7 +15,9 @@ from wendlow_support import agents, client
 from wendlow_support.approval import ask_supervisor, settle_refund
 from wendlow_support.nodes import identify_customer, log_ticket
 
-SOFA = {"order_id": "WH-10452", "amount": "2299.00", "reason": "wrong colour sent"}
+# As in the story: a leg cracked in transit, and Sofía attaches a photo.
+SOFA = {"order_id": "WH-10452", "amount": "2299.00", "reason": "arrived with a cracked leg"}
+PHOTO = types.Part.from_bytes(data=b"\xff\xd8\xff\xe0 a photo", mime_type="image/jpeg")
 
 
 def runner_with(refund_replies) -> Runner:
@@ -35,11 +38,19 @@ def runner_with(refund_replies) -> Runner:
     )
 
 
-async def sofia_asks(runner):
+async def sofia_asks(runner, photo=True):
     client.APPROVALS.clear()
     session = await runner.session_service.create_session(
         app_name="wendlow_support", user_id="sofia"
     )
+    if photo:
+        await runner.artifact_service.save_artifact(
+            app_name="wendlow_support",
+            user_id="sofia",
+            session_id=session.id,
+            filename="cracked-sofa-leg.jpg",
+            artifact=PHOTO,
+        )
     replies = await client.ask(runner, "sofia", session.id, "Refund my sofa WH-10452")
     return session, replies
 
@@ -98,3 +109,14 @@ async def test_small_refund_needs_no_supervisor():
     runner = runner_with([("issue_refund", {**SOFA, "amount": "100.00"}), "Done: refunded."])
     _, replies = await sofia_asks(runner)
     assert replies == ["Done: refunded."] and client.APPROVALS == []
+
+
+@pytest.mark.asyncio
+async def test_an_approval_still_needs_the_photo():
+    before = len(payments.REFUNDS)
+    runner = runner_with(blocked_then_told())
+    await sofia_asks(runner, photo=False)
+    item = client.APPROVALS.pop()
+    replies = await client.decide(runner, item, {"approved": True, "supervisor": "khushi"})
+    assert "approved, but could not be issued yet" in replies[0]  # the photo check ran again
+    assert len(payments.REFUNDS) == before

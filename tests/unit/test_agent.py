@@ -2,6 +2,7 @@
 
 import pytest
 from google.adk import Runner
+from google.adk.artifacts import InMemoryArtifactService
 from google.adk.sessions import InMemorySessionService
 
 from tests.fakes import ScriptedLlm, user_message
@@ -20,7 +21,12 @@ def test_root_agent_definition():
 async def test_agent_replies_with_a_scripted_model():
     agent = root_agent.model_copy(update={"model": ScriptedLlm(replies=["Hello Olivia!"])})
     sessions = InMemorySessionService()
-    runner = Runner(app_name="wendlow_support", agent=agent, session_service=sessions)
+    runner = Runner(
+        app_name="wendlow_support",
+        agent=agent,
+        session_service=sessions,
+        artifact_service=InMemoryArtifactService(),
+    )
     session = await sessions.create_session(app_name="wendlow_support", user_id="olivia")
     texts = []
     async for event in runner.run_async(

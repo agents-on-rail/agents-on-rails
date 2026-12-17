@@ -64,6 +64,7 @@ SKIP = {
     "chapter-tags.txt",
     "chapters",
     "my-work",
+    "samples",
     "make_chapter_folders.py",
     "tag_chapters.sh",
 }

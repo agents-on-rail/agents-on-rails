@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from google.adk import Runner
+from google.adk.artifacts import InMemoryArtifactService
 from google.adk.sessions import InMemorySessionService
 
 from tests.fakes import ScriptedLlm, user_message
@@ -53,7 +54,12 @@ async def test_agent_calls_lookup_order():
     model = ScriptedLlm(replies=[("lookup_order", {"order_id": "WH-10417"}), "Sorry, Olivia."])
     agent = root_agent.model_copy(update={"model": model})
     sessions = InMemorySessionService()
-    runner = Runner(app_name="wendlow_support", agent=agent, session_service=sessions)
+    runner = Runner(
+        app_name="wendlow_support",
+        agent=agent,
+        session_service=sessions,
+        artifact_service=InMemoryArtifactService(),
+    )
     session = await sessions.create_session(app_name="wendlow_support", user_id="olivia")
     responses = []
     async for event in runner.run_async(

@@ -12,7 +12,7 @@ from wendlow_support.callbacks import CARD
 def agent_that_refunds(order_id, amount):
     model = ScriptedLlm(
         replies=[
-            ("issue_refund", {"order_id": order_id, "amount": amount, "reason": "damaged"}),
+            ("issue_refund", {"order_id": order_id, "amount": amount, "reason": "wrong item sent"}),
             "Done.",
         ]
     )

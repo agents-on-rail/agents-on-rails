@@ -31,13 +31,13 @@ Only one ADK Web can run at a time: stop the previous one (Ctrl+C in its window)
 
 ```bash
 source ~/agents-on-rails/.venv/bin/activate   # from any folder
-cd ~/agents-on-rails/chapters/ch05
+cd ~/agents-on-rails/chapters/ch06
 adk web                   # open http://127.0.0.1:8000 and choose wendlow_support; Ctrl+C stops it
 adk run wendlow_support   # or talk to the bot in the terminal; type exit to finish
 python -m pytest -q       # this chapter's tests: no API key, no network
 ```
 
-To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch05 my-work/ch05`), so the book's version stays as it was and `git pull` never conflicts with your changes.
+To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch06 my-work/ch06`), so the book's version stays as it was and `git pull` never conflicts with your changes.
 
 Start `adk web` and `adk run` from the chapter folder itself (the folder that contains `wendlow_support`), not from inside `wendlow_support`.
 
@@ -45,11 +45,11 @@ Start `adk web` and `adk run` from the chapter folder itself (the folder that co
 
 | Folder | Contents | Chapters |
 | --- | --- | --- |
-| `chapters/chNN/` | The code at the end of each chapter | 2–5 |
-| `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools | 2–5 |
-| `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets | 3–4 |
-| `tests/unit/` | Tests with scripted models: no API key, no network | 2–5 |
-| `exercises/chNN/` | Exercise solutions | 2–5 |
+| `chapters/chNN/` | The code at the end of each chapter | 2–6 |
+| `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks | 2–6 |
+| `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets, payments | 3–6 |
+| `tests/unit/` | Tests with scripted models: no API key, no network | 2–6 |
+| `exercises/chNN/` | Exercise solutions | 2–6 |
 | `my-work/` | Your own work, ignored by Git | all |
 
 ## Tests

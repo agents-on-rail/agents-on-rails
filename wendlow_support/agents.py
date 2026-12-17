@@ -3,6 +3,7 @@
 from typing import Literal
 
 from google.adk import Agent
+from google.adk.tools import load_memory, preload_memory
 from pydantic import BaseModel, Field
 
 from .callbacks import count_model_calls, mask_card_numbers, refund_limit_guard
@@ -77,15 +78,23 @@ technical_agent = Agent(
     + """
 Your job: problems with the Wendlow app and smart devices. Use the FAQ's
 troubleshooting steps, one step at a time, and check whether each one worked.
+If past conversations show the customer has had this problem before, say so,
+and do not repeat steps that already failed.
 """,
-    tools=[search_faq, lookup_order],
+    # [start:technical-memory]
+    tools=[search_faq, lookup_order, preload_memory],
+    # [end:technical-memory]
 )
 
 general_agent = Agent(
     name="general_agent",
     model=MODEL,
     description="Answers general questions about Wendlow Home.",
-    instruction=VOICE + "\nYour job: general questions. Answer from the FAQ.\n",
-    tools=[search_faq],
+    instruction=VOICE
+    + "\nYour job: general questions. Answer from the FAQ. If the customer refers to"
+    + " an earlier conversation, search it with load_memory.\n",
+    # [start:general-memory]
+    tools=[search_faq, load_memory],
+    # [end:general-memory]
 )
 # [end:specialists]

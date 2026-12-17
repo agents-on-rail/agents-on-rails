@@ -179,3 +179,32 @@ def quote_partial_return(
 
 
 # [end:quote]
+
+
+# [start:partial-refund]
+async def refund_partial_return(
+    order_id: str, sku: str, quantity: int, damaged: bool, reason: str, tool_context: ToolContext
+) -> dict:
+    """Refund some items of an order: quote the exact amount, then issue that refund.
+
+    Use this when the customer has confirmed which items, and how many, they are
+    returning. The amount is worked out for you; never pass one.
+
+    Args:
+        order_id: The order number, for example "WH-10399".
+        sku: The item's code from lookup_order, for example "PEBBLE-MUG".
+        quantity: How many of that item are being returned.
+        damaged: True if the items arrived damaged (no restocking fee).
+        reason: A short reason, for example "changed mind".
+
+    Returns:
+        A dict with "status" and details, as from issue_refund, plus the quote.
+    """
+    quote = quote_partial_return(order_id, sku, quantity, damaged, tool_context)
+    if quote["status"] != "quoted":
+        return quote
+    result = await issue_refund(order_id, quote["refund"], reason, tool_context)
+    return {**result, "quote": quote}
+
+
+# [end:partial-refund]

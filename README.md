@@ -31,13 +31,13 @@ Only one ADK Web can run at a time: stop the previous one (Ctrl+C in its window)
 
 ```bash
 source ~/agents-on-rails/.venv/bin/activate   # from any folder
-cd ~/agents-on-rails/chapters/ch10
+cd ~/agents-on-rails/chapters/ch11
 adk web                   # open http://127.0.0.1:8000 and choose wendlow_support; Ctrl+C stops it
 adk run wendlow_support   # or talk to the bot in the terminal; type exit to finish
 python -m pytest -q       # this chapter's tests: no API key, no network
 ```
 
-To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch10 my-work/ch10`), so the book's version stays as it was and `git pull` never conflicts with your changes.
+To experiment, copy a chapter folder into `my-work` first (`cp -r chapters/ch11 my-work/ch11`), so the book's version stays as it was and `git pull` never conflicts with your changes.
 
 Start `adk web` and `adk run` from the chapter folder itself (the folder that contains `wendlow_support`), not from inside `wendlow_support`.
 
@@ -45,11 +45,11 @@ Start `adk web` and `adk run` from the chapter folder itself (the folder that co
 
 | Folder | Contents | Chapters |
 | --- | --- | --- |
-| `chapters/chNN/` | The code at the end of each chapter | 2–10 |
-| `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks, state, memory, artifacts, calculations | 2–10 |
+| `chapters/chNN/` | The code at the end of each chapter | 2–11 |
+| `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks, state, memory, artifacts, calculations, planning, skills | 2–11 |
 | `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets, payments, customer accounts | 3–7 |
-| `tests/unit/` | Tests with scripted models: no API key, no network | 2–10 |
-| `exercises/chNN/` | Exercise solutions | 2–10 |
+| `tests/unit/` | Tests with scripted models: no API key, no network | 2–11 |
+| `exercises/chNN/` | Exercise solutions | 2–11 |
 | `samples/` | Files to upload while you try the bot, such as the photo of Olivia's cracked jug | 9 |
 | `my-work/` | Your own work, ignored by Git | all |
 

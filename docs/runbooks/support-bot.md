@@ -33,7 +33,7 @@ current, and test it (Chapter 20).
 - Traces for affected conversations: which agent, which tools, which tool results.
 - Recent changes: deployments, model versions, FAQ and policy edits, platform changes.
 - Affected customers: `wendlow_platform.operations.find_affected` with a phrase from the
-  bad replies. Authorised staff only; do not copy conversations into tickets or chat.
+  bad replies. Authorized staff only; do not copy conversations into tickets or chat.
 
 ## Recover
 

@@ -3,7 +3,7 @@
 Chapter 9: the workflow, wrapped in an App so that customers' uploads are saved as artifacts.
 Chapter 16: one policy plugin guards every agent.
 Chapter 14: refunds the guard stopped wait for a supervisor's decision.
-Chapter 13: the App also summarises long conversations and can resume interrupted runs.
+Chapter 13: the App also summarizes long conversations and can resume interrupted runs.
 """
 
 import os
@@ -69,8 +69,8 @@ app = App(
     ],
     # [start:app-settings]
     events_compaction_config=EventsCompactionConfig(
-        compaction_interval=5,  # every 5 customer messages, summarise the older ones
-        overlap_size=1,  # keep one summarised exchange in the next summary, for continuity
+        compaction_interval=5,  # every 5 customer messages, summarize the older ones
+        overlap_size=1,  # keep one summarized exchange in the next summary, for continuity
         summarizer=LlmEventSummarizer(llm=fast_model),  # the root is a workflow: name a model
     ),
     resumability_config=ResumabilityConfig(is_resumable=True),  # resume a run that stopped

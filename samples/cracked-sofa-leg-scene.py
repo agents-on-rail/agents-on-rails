@@ -67,7 +67,7 @@ wall, _, _ = mat("wall", **{"Base Color": (0.78, 0.76, 0.72, 1), "Roughness": 0.
 bpy.ops.mesh.primitive_plane_add(size=6, location=(0, 2.4, 1.5), rotation=(math.radians(90), 0, 0))
 bpy.context.object.data.materials.append(wall)
 
-# sofa body: bevelled block in woven blue-grey fabric
+# sofa body: beveled block in woven blue-gray fabric
 fab, fb, ft = mat("fabric", **{"Roughness": 0.9})
 fn = ft.nodes.new("ShaderNodeTexNoise")
 fn.inputs["Scale"].default_value = 900

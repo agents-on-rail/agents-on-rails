@@ -72,6 +72,6 @@ python make_chapter_folders.py          # rewrite chapters/
 python make_chapter_folders.py --check  # what CI runs: fails if a folder is out of date
 ```
 
-## Licence
+## License
 
-MIT. See `LICENSE`. The book's text is not covered by this licence.
+MIT. See `LICENSE`. The book's text is not covered by this license.

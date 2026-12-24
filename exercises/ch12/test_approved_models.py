@@ -11,7 +11,7 @@ from wendlow_support.agents import calculator
 # Wendlow Home's approved models, with the date each must be replaced by.
 # Fill the dates in from Google's model versions page when you adopt a model.
 APPROVED = {
-    "gemini-3.6-flash": date(2027, 6, 30),
+    "gemini-3.8-flash": date(2027, 6, 30),
     "gemini-3.5-flash-lite": date(2027, 6, 30),
 }
 

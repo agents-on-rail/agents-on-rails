@@ -33,7 +33,7 @@ def test_unapproved_model_is_refused():
 
 
 def test_agent_without_an_owner_is_refused():
-    agent = Agent(name="helper", model="gemini-3.6-flash", instruction="Hi")
+    agent = Agent(name="helper", model="gemini-3.8-flash", instruction="Hi")
     with pytest.raises(PlatformError, match="owner"):
         build_app(record(owner=""), agent, allowed_tools={})
 
@@ -45,7 +45,7 @@ async def test_new_team_cannot_call_tools_it_did_not_list():
         return {"status": "deleted"}
 
     model = ScriptedLlm(replies=[("delete_customer", {"customer": "olivia"}), "Done."])
-    agent = Agent(name="helper", model="gemini-3.6-flash", tools=[delete_customer])
+    agent = Agent(name="helper", model="gemini-3.8-flash", tools=[delete_customer])
     app = build_app(record(), agent, allowed_tools={"helper": set()})  # nothing allowed
     app.root_agent.model = model  # scripted for the test, after the platform's checks
     from google.genai import types

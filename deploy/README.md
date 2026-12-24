@@ -70,9 +70,9 @@ Two locations, on purpose:
 
 - **`WENDLOW_REGION`** is where the bot, its database and its bucket live: London.
 - **`GOOGLE_CLOUD_LOCATION`** is where the bot calls Gemini: `eu`, Agent Platform's EU
-  multi-region. The classifier's model, Gemini 3.5 Flash-Lite, isn't offered in
-  `europe-west2` itself, only in `global`, `us` and `eu` [2]. Gemini 3.5 Flash is offered in
-  all three [3]. With `eu`, every model call is still processed in the EU.
+  multi-region. Neither of the bot's models, Gemini 3.8 Flash and Gemini 3.5 Flash-Lite, is
+  offered in `europe-west2` itself, only in `global`, `us` and `eu` [2][3]. With `eu`, every
+  model call is still processed in the EU.
 
 These variables last only as long as this window. If you close it, see
 [Coming back in a new window](#coming-back-in-a-new-window).
@@ -422,9 +422,9 @@ export SERVICE_URL=$(gcloud run services describe wendlow-support --region="$WEN
 
 [1] Google Cloud, "Install the gcloud CLI". https://docs.cloud.google.com/sdk/docs/install-sdk (accessed 17 December 2026)
 
-[2] Google Cloud, "Gemini 3.5 Flash-Lite". https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite (accessed 17 December 2026)
+[2] Google Cloud, "Gemini 3.5 Flash-Lite". https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite (accessed 24 December 2026)
 
-[3] Google Cloud, "Gemini 3.5 Flash". https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash (accessed 17 December 2026)
+[3] Google Cloud, "Gemini 3.8 Flash". https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-8-flash (accessed 24 December 2026)
 
 [4] Google Cloud, "Deploy services from source code". https://docs.cloud.google.com/run/docs/deploying-source-code (accessed 17 December 2026)
 

@@ -8,7 +8,7 @@ from google.genai import types
 # Check Google's current model list, and change a version only after your
 # evaluations pass with the new one (Chapter 15).
 FAST = "gemini-3.5-flash-lite"  # one quick decision, such as classifying a message
-STANDARD = "gemini-3.6-flash"  # conversations with tools
+STANDARD = "gemini-3.8-flash"  # conversations with tools
 
 RETRIES = types.HttpRetryOptions(attempts=3, initial_delay=1)  # busy service: try again
 

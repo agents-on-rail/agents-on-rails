@@ -9,7 +9,33 @@ current, and test it (Chapter 20).
 | Risk | High: moves money, reads personal data |
 | On call | Support engineering rota; escalation to the platform team |
 | Dashboards | Cloud Monitoring "wendlow-support"; Cloud Trace filtered by service |
-| Emergency stop | Set `WENDLOW_AGENTS_PAUSED=1` on the Cloud Run service (new revision, about a minute) |
+| Emergency stop | Set `WENDLOW_AGENTS_PAUSED=1` on the Cloud Run service (new revision, about a minute). Commands below. |
+
+## Emergency stop
+
+Run these in an Ubuntu window signed in to gcloud with the project selected, with
+`WENDLOW_REGION` set as in `deploy/README.md`, step 2. Each one creates a new revision of
+the service, which takes about a minute.
+
+Pause every agent:
+
+```bash
+gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
+    --update-env-vars WENDLOW_AGENTS_PAUSED=1
+```
+
+Use `--update-env-vars`, never `--set-env-vars`: `--set-env-vars` replaces all the service's
+settings, including the session and artifact addresses.
+
+Check that it worked: send one test message (`deploy/README.md`, step 12). The reply should
+be the paused message, and the trace should show no model or tool calls.
+
+Resume, only when the Recover steps below say so:
+
+```bash
+gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
+    --remove-env-vars WENDLOW_AGENTS_PAUSED
+```
 
 ## Severity
 
@@ -42,7 +68,7 @@ current, and test it (Chapter 20).
 - Undo bad turns in affected sessions with `undo_turn` so the agent stops building on them.
   This does not undo anything outside ADK: payments, emails, tickets.
 - Decide with the owner how to put things right for affected customers.
-- Resume (unset the emergency stop) only after the evaluation set passes.
+- Resume (remove the emergency stop, as above) only after the evaluation set passes.
 
 ## Afterwards
 

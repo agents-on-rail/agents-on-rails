@@ -1,6 +1,6 @@
 """Chapter 3: grounding with Google Search, kept apart from the support bot.
 
-Google Search is a built-in tool. ADK's documentation says a built-in tool must be the
+Google Search is a built-in tool. By default, ADK's documentation says it must be the
 only tool in its agent, so it lives in its own agent and is offered to others as a tool.
 The support bot does not use it: Wendlow Home's answers must come from Wendlow Home's data.
 """

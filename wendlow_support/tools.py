@@ -7,7 +7,7 @@ from pathlib import Path
 
 from google.adk.tools.tool_context import ToolContext
 
-from services import customers, faq, orders, payments
+from services import faq, orders, payments
 
 from .policy import REFUND_LIMIT, RESTOCKING_FEE_RATE, to_cents
 
@@ -57,19 +57,18 @@ def lookup_order(order_id: str, tool_context: ToolContext) -> dict:
         order: items, prices in US dollars, delivery date and status. "paid"
         is the total after any discount.
     """
-    order = orders.get_order(order_id)
-    account = customers.get_account(tool_context.user_id)
-    # Data is read as the customer would see it: someone else's order is "not found".
-    if order is None or account is None or order["customer"] != account["name"]:
+    # Read as the customer would see it: someone else's order is "not found".
+    order = orders.get_order_for(tool_context.user_id, order_id)
+    if order is None:
         return {
             "status": "not_found",
-            "message": f"No order {order_id} on this customer's account. Ask them to check it.",
+            "message": f"No order {order_id} on this account. Ask them to check.",
         }
     return {
         "status": "found",
         "order": order,
         "paid": str(orders.order_total(order)),
-        "guidance": "If the customer reports damage, ask for a photo before discussing a refund.",
+        "guidance": "For damage, ask for a photo before discussing a refund.",
     }
 
 
@@ -138,9 +137,8 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
     Returns:
         A dict with "status" ("refunded", "needs_photo" or "error") and details.
     """
-    order = orders.get_order(order_id)
-    account = customers.get_account(tool_context.user_id)
-    if order is None or account is None or order["customer"] != account["name"]:
+    order = orders.get_order_for(tool_context.user_id, order_id)
+    if order is None:
         return {"status": "error", "message": f"No order {order_id} on this customer's account."}
     if _reports_damage(reason, tool_context) and not await _has_photo(tool_context):
         return {
@@ -190,9 +188,8 @@ def quote_partial_return(
     Returns:
         A dict with "status" and, when "quoted", the exact breakdown in US dollars.
     """
-    order = orders.get_order(order_id)
-    account = customers.get_account(tool_context.user_id)
-    if order is None or account is None or order["customer"] != account["name"]:
+    order = orders.get_order_for(tool_context.user_id, order_id)
+    if order is None:
         return {"status": "error", "message": f"No order {order_id} on this customer's account."}
     item = next((i for i in order["items"] if i["sku"] == sku), None)
     if item is None or not 0 < quantity <= item["qty"]:

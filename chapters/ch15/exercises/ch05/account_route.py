@@ -1,19 +1,26 @@
 """Chapter 5 exercise: a fourth route for account requests."""
 
-from typing import Literal
+from typing import Literal, get_args
 
 from google.adk import Agent, Event, Workflow
 from google.adk.workflow import DEFAULT_ROUTE
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from wendlow_support.agents import VOICE, general_agent, refund_agent, technical_agent
 from wendlow_support.models import standard_model
 from wendlow_support.nodes import identify_customer, log_ticket
 from wendlow_support.tools import search_faq
 
+Category = Literal["refund", "technical", "account", "general"]
+
 
 class RequestType(BaseModel):
-    category: Literal["refund", "technical", "account", "general"]
+    category: Category
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def unknown_is_general(cls, value):
+        return value if value in get_args(Category) else "general"
 
 
 classifier = Agent(
@@ -29,16 +36,21 @@ account_agent = Agent(
     name="account_agent",
     model=standard_model,
     description="Handles address changes and account deletion requests.",
-    include_contents="default",  # the whole conversation, not only this step's input
-    instruction=VOICE + "\nYour job: account requests. Explain the steps from the FAQ.\n",
+    include_contents="default",  # the customer's messages, and its own replies
+    instruction=VOICE
+    + """
+Your job: account requests. Explain the steps from the FAQ.
+You cannot change an address or delete an account. Never say that you have.
+Offer to pass the request to the support team.
+""",
     tools=[search_faq],
 )
 
 ROUTES = {"refund", "technical", "account", "general"}
 
 
-def route_request(node_input: dict) -> Event:
-    category = node_input.get("category") if isinstance(node_input, dict) else None
+def route_request(node_input: dict | None) -> Event:
+    category = (node_input or {}).get("category")
     return Event(route=category if category in ROUTES else "general")
 
 

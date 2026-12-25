@@ -1,6 +1,6 @@
 """The agents of Wendlow Home's support bot: one job each (Chapter 5)."""
 
-from typing import Literal
+from typing import Literal, get_args
 
 from google.adk import Agent
 from google.adk.tools import load_memory, preload_memory
@@ -17,6 +17,7 @@ furniture, kitchenware, small appliances and home decor.
 
 Customer: {user:customer_name?}
 Order mentioned: {order_id?}
+Our last reply: {last_reply?}
 Customer's open tickets: {user:open_tickets?}
 
 How you sound: warm, calm and brief. Use the customer's first name if you
@@ -28,10 +29,13 @@ Never promise a refund, a discount, a voucher or a delivery date.
 
 
 # [start:classifier]
+Category = Literal["refund", "technical", "general"]
+
+
 class RequestType(BaseModel):
     """The kind of request a customer's message is."""
 
-    category: Literal["refund", "technical", "general"] = Field(
+    category: Category = Field(
         description=(
             "refund: returns, refunds, damaged or wrong items. "
             "technical: the Wendlow app or a smart device not working. "
@@ -42,15 +46,20 @@ class RequestType(BaseModel):
     @field_validator("category", mode="before")
     @classmethod
     def unknown_is_general(cls, value):
-        """An answer that isn't on the list becomes "general", instead of stopping the run."""
-        return value if value in ("refund", "technical", "general") else "general"
+        """Turn an answer that is not on the list into "general"."""
+        return value if value in get_args(Category) else "general"
 
 
 classifier = Agent(
     name="classifier",
     model=MODEL,
     description="Sorts a customer's message into one kind of request.",
-    instruction="Classify the customer's message. Reply only with the category.",
+    instruction="""
+Classify the customer's message. Reply only with the category.
+If it only makes sense as an answer to our last reply, choose the
+category that our last reply belongs to.
+Our last reply: {last_reply?}
+""",
     output_schema=RequestType,
     include_contents="none",
 )
@@ -61,7 +70,7 @@ refund_agent = Agent(
     name="refund_agent",
     model=MODEL,
     description="Resolves refund and return requests.",
-    include_contents="default",  # the whole conversation, not only this step's input
+    include_contents="default",  # the customer's messages, and its own replies
     instruction=VOICE
     + """
 Your job: refunds and returns. Look up the order and read the refund policy.
@@ -81,7 +90,7 @@ technical_agent = Agent(
     name="technical_agent",
     model=MODEL,
     description="Troubleshoots the Wendlow app and Wendlow smart devices.",
-    include_contents="default",  # the whole conversation, not only this step's input
+    include_contents="default",  # the customer's messages, and its own replies
     instruction=VOICE
     + """
 Your job: problems with the Wendlow app and smart devices. Use the FAQ's
@@ -98,7 +107,7 @@ general_agent = Agent(
     name="general_agent",
     model=MODEL,
     description="Answers general questions about Wendlow Home.",
-    include_contents="default",  # the whole conversation, not only this step's input
+    include_contents="default",  # the customer's messages, and its own replies
     instruction=VOICE
     + "\nYour job: general questions. Answer from the FAQ. If the customer refers to"
     + " an earlier conversation, search it with load_memory.\n",

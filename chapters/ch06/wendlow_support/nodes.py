@@ -42,9 +42,9 @@ def identify_customer(node_input: types.Content) -> Event:
 ROUTES = {"refund", "technical", "general"}
 
 
-def route_request(node_input: dict) -> Event:
+def route_request(node_input: dict | None) -> Event:
     """Always: turn the classifier's answer into a route."""
-    category = node_input.get("category") if isinstance(node_input, dict) else None
+    category = (node_input or {}).get("category")  # None if the reply was empty
     return Event(route=category if category in ROUTES else "general")
 
 
@@ -54,13 +54,14 @@ def route_request(node_input: dict) -> Event:
 # [start:log-ticket]
 def log_ticket(ctx: Context, node_input: str | None, request_text: str) -> Event:
     """Always: record the message and reply as a ticket, whatever the agent did."""
+    reply = message_text(node_input)  # empty if it was blocked
     ticket = tickets.create_ticket(
         customer=ctx.state.get("customer_name"),
         order_id=ctx.state.get("order_id"),
         request=request_text,  # what the customer wrote
-        summary=message_text(node_input),  # the reply; empty if it was blocked
+        summary=reply,
     )
-    return Event(state={"last_ticket": ticket["ticket_id"]})
+    return Event(state={"last_ticket": ticket["ticket_id"], "last_reply": reply})
 
 
 # [end:log-ticket]

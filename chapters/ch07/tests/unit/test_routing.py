@@ -1,41 +1,33 @@
 """Chapter 5: each kind of message reaches one specialist, and every branch is logged."""
 
+from typing import get_args
+
 import pytest
 from google.adk import Workflow
-from google.adk.workflow import DEFAULT_ROUTE
 
 from services import tickets
 from tests.fakes import ScriptedLlm
-from tests.helpers import run_once, texts
+from tests.helpers import run_chat, run_once, texts
 from wendlow_support import agents
-from wendlow_support.nodes import identify_customer, log_ticket, route_request
+from wendlow_support.agent import root_agent
+from wendlow_support.nodes import ROUTES, route_request
 from wendlow_support.patterns import dynamic_troubleshooter, parallel_checks
 
 
-def scripted(agent, *replies):
-    return agent.model_copy(update={"model": ScriptedLlm(replies=list(replies))})
-
-
-def bot(category: str):
-    classifier = scripted(agents.classifier, f'{{"category": "{category}"}}')
-    refund = scripted(agents.refund_agent, "refund reply")
-    tech = scripted(agents.technical_agent, "technical reply")
-    general = scripted(agents.general_agent, "general reply")
-    return Workflow(
-        name="wendlow_support",
-        edges=[
-            (
-                "START",
-                identify_customer,
-                classifier,
-                route_request,
-                {"refund": refund, "technical": tech, DEFAULT_ROUTE: general},
-            ),
-            (refund, log_ticket),
-            (tech, log_ticket),
-            (general, log_ticket),
-        ],
-    )
+def bot(*categories: str, **replies: list[str]) -> Workflow:
+    """The bot's own workflow, with every model replaced by a script."""
+    scripts = {
+        "classifier": [f'{{"category": "{c}"}}' if c else "" for c in categories],
+        "refund_agent": ["refund reply"],
+        "technical_agent": ["technical reply"],
+        "general_agent": ["general reply"],
+        **replies,
+    }
+    workflow = root_agent.model_copy(deep=True)
+    for node in workflow.graph.nodes:
+        if node.name in scripts:
+            node.model = ScriptedLlm(replies=scripts[node.name])
+    return workflow
 
 
 @pytest.mark.asyncio
@@ -55,7 +47,7 @@ async def test_each_category_reaches_one_agent(category, agent):
 
 def test_unexpected_category_goes_to_general():
     assert route_request({"category": "lottery"}).actions.route == "general"
-    assert route_request("not a dict").actions.route == "general"
+    assert route_request(None).actions.route == "general"
 
 
 @pytest.mark.asyncio
@@ -77,3 +69,24 @@ async def test_an_unexpected_category_still_gets_a_reply_and_a_ticket():
     events, _ = await run_once(bot("lottery"), "My order WH-10417")
     assert texts(events, "general_agent") == ["general reply"]
     assert len(tickets.TICKETS) == before + 1
+
+
+@pytest.mark.asyncio
+async def test_an_empty_classifier_reply_still_gets_a_reply_and_a_ticket():
+    before = len(tickets.TICKETS)
+    events, _ = await run_once(bot(""), "My order WH-10417")
+    assert texts(events, "general_agent") == ["general reply"]
+    assert len(tickets.TICKETS) == before + 1
+
+
+@pytest.mark.asyncio
+async def test_a_follow_up_carries_the_last_reply():
+    workflow = bot("technical", "general", technical_agent=["Restart the app. Did it work?"])
+    await run_chat(workflow, "The app crashes", "No, it didn't")
+    models = {n.name: n.model for n in workflow.graph.nodes if hasattr(n, "model")}
+    for request in (models["classifier"].requests[1], models["general_agent"].requests[0]):
+        assert "Our last reply: Restart the app." in request.config.system_instruction
+
+
+def test_every_category_has_a_route():
+    assert ROUTES == set(get_args(agents.Category))

@@ -3,13 +3,13 @@
 import pytest
 from google.adk.apps import App
 from google.adk.artifacts import InMemoryArtifactService
-from google.adk.plugins.save_files_as_artifacts_plugin import SaveFilesAsArtifactsPlugin
 from google.genai import types
 
 from tests.fakes import ScriptedLlm
 from tests.helpers import run_app
 from wendlow_support import agents, callbacks, guardrails
 from wendlow_support.guardrails import PROMISES, WendlowPolicyPlugin
+from wendlow_support.uploads import SaveUploads
 
 
 @pytest.mark.parametrize(
@@ -47,10 +47,10 @@ async def test_card_numbers_are_masked_before_they_are_stored(card):
     app = App(
         name="wendlow_support",
         root_agent=agent,
-        plugins=[WendlowPolicyPlugin(), SaveFilesAsArtifactsPlugin()],
+        plugins=[WendlowPolicyPlugin(), SaveUploads()],
     )
     photo = types.Part(
-        inline_data=types.Blob(mime_type="image/jpeg", data=b"\xff\xd8", display_name="jug.jpg")
+        inline_data=types.Blob(mime_type="image/jpeg", data=b"\xff\xd8\xff", display_name="jug.jpg")
     )
     files = InMemoryArtifactService()
     parts = [types.Part(text=f"My card is {card}."), photo]

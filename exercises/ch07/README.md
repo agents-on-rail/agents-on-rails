@@ -15,4 +15,4 @@ Run them from the chapter folder (`~/agents-on-rails/chapters/ch07`), with no AP
 python -m pytest -q exercises/ch07
 ```
 
-On Python 3.12 or later, the second test also shows `DeprecationWarning`s from `aiosqlite`, the library behind `SqliteSessionService`. You can ignore them.
+On some versions of Python 3.12 (Ubuntu 24.04's is one), the second test also shows `DeprecationWarning`s from `aiosqlite`, the library behind `SqliteSessionService`. You can ignore them.

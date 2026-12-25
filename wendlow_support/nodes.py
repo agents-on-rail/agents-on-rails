@@ -29,14 +29,13 @@ def identify_customer(ctx: Context, node_input: types.Content) -> Event:
     """Always: work out who is writing, and which of *their* orders they mean."""
     text = message_text(node_input)
     state: dict = {"request_text": text}
-    account = customers.get_account(ctx.user_id)
-    if account:
-        state |= {"user:customer_name": account["name"], "user:region": account["region"]}
-    found = ORDER_ID.search(text)
-    if found:  # an unknown number, or someone else's, clears the last order
-        order = orders.get_order(found.group(0))
-        theirs = order and account and order["customer"] == account["name"]
-        state["order_id"] = order["order_id"] if theirs else None
+    account = customers.get_account(ctx.user_id) or {}  # {} for an unknown user
+    state["user:customer_name"] = account.get("name")
+    state["user:region"] = account.get("region")
+    if numbers := ORDER_ID.findall(text):
+        # An unknown number, or someone else's, clears the last order.
+        theirs = [n for n in numbers if orders.get_order_for(ctx.user_id, n)]
+        state["order_id"] = theirs[0].upper() if theirs else None
     return Event(state=state)
 
 
@@ -64,7 +63,7 @@ def route_request(node_input: dict | None) -> Event:
 # [start:log-ticket]
 async def log_ticket(ctx: Context, node_input: str | None, request_text: str) -> Event:
     """Always: record the message and reply as a ticket, and file them in the customer's memory."""
-    open_tickets = list(ctx.state.get("user:open_tickets", []))  # a new list, not the old one
+    open_tickets = list(ctx.state.get("user:open_tickets", []))  # a copy
     reply = message_text(node_input)  # empty if it was blocked
     ticket = tickets.create_ticket(
         customer=ctx.state.get("user:customer_name"),

@@ -5,7 +5,7 @@ current, and test it (Chapter 20).
 
 | | |
 | --- | --- |
-| Owner | Head of Customer Support (business); support engineering (technical) |
+| Owner | Head of Customer Experience (business); support engineering (technical) |
 | Risk | High: moves money, reads personal data |
 | On call | Support engineering rota; escalation to the platform team |
 | Dashboards | Cloud Monitoring "wendlow-support"; Cloud Trace filtered by service |

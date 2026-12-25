@@ -2,7 +2,7 @@
 
 A sample solution: `business_hours.py` holds the function node `check_business_hours`, and `test_business_hours.py` its unit tests.
 
-The node notes in state whether Wendlow Home's support team is open (Monday to Friday, 9 a.m. to 6 p.m., in UTC to keep it short), as `team_open`, and passes the message on unchanged. It takes the time as a parameter, `now`, so the tests can give it a fixed Monday morning and a Sunday instead of today's clock.
+The node records in state, as `team_open`, whether Wendlow Home's support team is open (Monday to Friday, 9 a.m. to 6 p.m., in UTC to keep it short). It takes the time as a parameter, `now`, so the tests can give it a fixed Monday morning and a Sunday instead of the current time.
 
 To add it to your copy of the workflow:
 

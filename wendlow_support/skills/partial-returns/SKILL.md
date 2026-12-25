@@ -14,7 +14,7 @@ description: How to handle a customer returning some, but not all, of the items 
 4. Only when the customer confirms, call `refund_partial_return` with the
    same item, quantity and damage answer. Never pass an amount; never work
    one out yourself.
-5. Give the customer the refund ID and say refunds take up to 7 working days.
+5. Give the customer the refund ID and say refunds take up to 7 business days.
 
 If the customer returns items at different times, each return is quoted and
 refunded on its own.

@@ -20,7 +20,7 @@ def create_ticket(
     The log lives in memory, so it starts again when the program restarts; ADK Web,
     though, keeps sessions, and with them each customer's open tickets. `taken` is the
     IDs the customer already holds: numbering continues after the highest of them, so
-    nobody is given the same ticket ID twice.
+    no customer is given the same ticket ID twice.
     """
     global _last_number
     held = [int(t[2:]) for t in taken or [] if t.startswith("T-") and t[2:].isdigit()]

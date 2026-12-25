@@ -70,6 +70,8 @@ Our last reply: {last_reply?}
 """,
     output_schema=RequestType,
     include_contents="none",
+    before_model_callback=mask_card_numbers,
+    after_model_callback=count_model_calls,
 )
 # [end:classifier]
 
@@ -131,6 +133,8 @@ and do not repeat steps that already failed.
     # [start:technical-memory]
     tools=[search_faq, lookup_order, preload_memory],
     # [end:technical-memory]
+    before_model_callback=mask_card_numbers,
+    after_model_callback=count_model_calls,
 )
 
 general_agent = Agent(
@@ -144,5 +148,7 @@ general_agent = Agent(
     # [start:general-memory]
     tools=[search_faq, load_memory],
     # [end:general-memory]
+    before_model_callback=mask_card_numbers,
+    after_model_callback=count_model_calls,
 )
 # [end:specialists]

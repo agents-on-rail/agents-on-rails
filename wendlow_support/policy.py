@@ -1,4 +1,4 @@
-"""Wendlow Home's fixed numbers, from the story bible (story/wendlow-home.md, section 7).
+"""Wendlow Home's fixed numbers: the refund limit, the restocking fee and the return window.
 
 Every figure in the book comes from here, and tests/unit/test_story_numbers.py checks them.
 Money is always Decimal, never float.

@@ -1,10 +1,11 @@
 """The order service: orders, items, prices and delivery dates.
 
-Dates are relative to "today" so the story never goes out of date (story bible, section 6).
+Dates are relative to "today" so the story never goes out of date.
 """
 
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -63,7 +64,7 @@ def get_order(order_id: str) -> dict | None:
     order = ORDERS.get(order_id)
     if order is None:
         return None
-    result = {"order_id": order_id, **order}
+    result = {"order_id": order_id, **deepcopy(order)}  # changing it must not change ours
     result["delivered_on"] = _days_ago(order["delivered_days_ago"])
     return result
 

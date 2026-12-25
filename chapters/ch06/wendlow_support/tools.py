@@ -24,7 +24,8 @@ def search_faq(question: str) -> dict:
 
     Returns:
         A dict with "status" ("found" or "not_found") and, when found,
-        "answers": a list of {"q", "a"} pairs to answer from.
+        "answers": the closest {"q", "a"} pairs. They may not fit: if none
+        answers the question, say so and offer to pass it to the team.
     """
     answers = faq.search(question)
     if not answers:
@@ -46,17 +47,19 @@ def lookup_order(order_id: str) -> dict:
     something they bought.
 
     Args:
-        order_id: The order number, for example "WH-10417".
+        order_id: "WH-" and five digits, for example "WH-12345". If the
+            customer leaves out the "WH-", add it.
 
     Returns:
         A dict with "status" ("found" or "not_found") and, when found, the
-        order: items, prices, delivery date and status.
+        order: items, prices in US dollars, delivery date and status. "paid"
+        is the total after any discount.
     """
     order = orders.get_order(order_id)
     if order is None:
         return {
             "status": "not_found",
-            "message": f"There is no order {order_id}. Ask the customer to check the number.",
+            "message": f"There is no order {order_id}. Ask the customer to check it.",
         }
     return {
         "status": "found",
@@ -90,7 +93,7 @@ def issue_refund(order_id: str, amount: str, reason: str, tool_context: ToolCont
     policy, and the refund is allowed by it.
 
     Args:
-        order_id: The order number, for example "WH-10417".
+        order_id: The order number, for example "WH-12345".
         amount: The amount in US dollars, as a string such as "59.99".
         reason: A short reason, for example "damaged on arrival".
 

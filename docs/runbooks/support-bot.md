@@ -43,7 +43,7 @@ gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
 | --- | --- | --- |
 | 1 | Money paid wrongly; personal data shown to the wrong customer; abusive or unsafe replies | Pause now. Page the owner and security. |
 | 2 | Wrong policy or promises given to customers; refunds failing for many customers | Pause the affected path if possible; owner within the hour |
-| 3 | Slow replies; one customer affected; cost spike | Next working day, unless it grows |
+| 3 | Slow replies; one customer affected; cost spike | Next business day, unless it grows |
 
 ## First fifteen minutes
 
@@ -72,5 +72,5 @@ gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
 
 ## Afterwards
 
-A blameless review within five working days: what happened, why the checks did not catch
+A blameless review within five business days: what happened, why the checks did not catch
 it, what changes. Update this runbook.

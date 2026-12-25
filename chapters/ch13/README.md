@@ -4,7 +4,7 @@ The support bot's code exactly as it stands at the end of Chapter 13. It is a co
 
 ## Set up once
 
-Chapter 2 of the book (sections 2.4 and 2.5) does this with you. From the repository's
+Chapter 2 of the book (Sections 2.4 and 2.5) does this with you. From the repository's
 root folder (`~/agents-on-rails`), not from this folder:
 
 ```bash
@@ -13,7 +13,7 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 ```
 
-Your key goes in `~/agents-on-rails/.env`: section 2.5 moves it there from the agent
+Your key goes in `~/agents-on-rails/.env`: Section 2.5 moves it there from the agent
 `adk create` makes. One `.env` at the root serves every chapter folder and everything in
 `my-work`: ADK looks for `.env` in the agent's folder and then in each folder above it.
 `.env.example` shows what goes in it, including the option with no key (Appendix B).

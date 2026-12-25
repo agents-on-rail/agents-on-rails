@@ -19,11 +19,25 @@ def as_user(user_id):
 def test_search_faq_finds_refund_timing():
     result = search_faq("How long does a refund take?")
     assert result["status"] == "found"
-    assert "7 working days" in result["answers"][0]["a"]
+    assert "7 business days" in result["answers"][0]["a"]
 
 
-def test_search_faq_admits_when_it_has_nothing():
-    assert search_faq("zebra")["status"] == "not_found"
+@pytest.mark.parametrize("question", ["zebra", "Do you sell garden furniture?", None])
+def test_search_faq_admits_when_it_has_nothing(question):
+    assert search_faq(question)["status"] == "not_found"
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("Do I pay for delivery?", "Delivery is free"),
+        ("Do you sell gift cards?", "Not at the moment"),
+        ("Do you deliver to Spain?", "most of the EU"),
+        ("I don’t want it. Can I return it?", "5% restocking fee"),
+    ],
+)
+def test_search_faq_puts_the_right_answer_first(question, answer):
+    assert answer in search_faq(question)["answers"][0]["a"]
 
 
 def test_lookup_order_for_olivia():

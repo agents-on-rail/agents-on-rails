@@ -10,7 +10,7 @@ The book was tested with the ADK version pinned in `requirements.txt`. Newer ver
 
 ## Set up once
 
-The book's Chapter 2 (section 2.4) walks you through this. Requirements: Python 3.11 or later, and either a Gemini API key or a Google Cloud project with no key at all (the book's Appendix B, sections B.2 and B.6, shows both). On Windows, work in WSL (the Windows Subsystem for Linux).
+The book's Chapter 2 (Section 2.4) walks you through this. Requirements: Python 3.11 or later, and either a Gemini API key or a Google Cloud project with no key at all (the book's Appendix B, Sections B.2 and B.6, shows both). On Windows, work in WSL (the Windows Subsystem for Linux).
 
 ```bash
 cd ~
@@ -23,7 +23,7 @@ pip install -r requirements-dev.txt
 
 If Ubuntu says that `ensurepip` is not available, run `sudo apt install python3-venv` and create the environment again.
 
-Your key goes in `~/agents-on-rails/.env`: section 2.5 moves it there from the agent that `adk create` makes. One `.env` in the repository's root folder serves everything in the repository, `my-work` included: ADK looks for `.env` in the agent's folder and then in each folder above it. If you aren't following the book, run `cp .env.example .env` and put your key in it. `.env.example` also shows the option with no key (Appendix B, section B.6). Never commit `.env`: it holds your key, and `.gitignore` already excludes it.
+Your key goes in `~/agents-on-rails/.env`: Section 2.5 moves it there from the agent that `adk create` makes. One `.env` in the repository's root folder serves everything in the repository, `my-work` included: ADK looks for `.env` in the agent's folder and then in each folder above it. If you aren't following the book, run `cp .env.example .env` and put your key in it. `.env.example` also shows the option with no key (Appendix B, Section B.6). Never commit `.env`: it holds your key, and `.gitignore` already excludes it.
 
 `my-work/` is your own folder: Git ignores everything you put in it.
 

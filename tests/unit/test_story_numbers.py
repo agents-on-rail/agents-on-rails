@@ -1,4 +1,4 @@
-"""The story's numbers must match the story bible exactly."""
+"""The code's numbers must match the ones in the book exactly."""
 
 from decimal import Decimal
 

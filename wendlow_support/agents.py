@@ -79,6 +79,7 @@ refund_agent = Agent(
     name="refund_agent",
     model=MODEL,
     description="Resolves refund and return requests.",
+    include_contents="default",  # the whole conversation, not only this step's input
     instruction=VOICE
     + """
 Your job: refunds and returns. Look up the order and read the refund policy.
@@ -110,6 +111,7 @@ technical_agent = Agent(
     name="technical_agent",
     model=MODEL,
     description="Troubleshoots the Wendlow app and Wendlow smart devices.",
+    include_contents="default",  # the whole conversation, not only this step's input
     instruction=VOICE
     + """
 Your job: problems with the Wendlow app and smart devices. Use the FAQ's
@@ -126,6 +128,7 @@ general_agent = Agent(
     name="general_agent",
     model=MODEL,
     description="Answers general questions about Wendlow Home.",
+    include_contents="default",  # the whole conversation, not only this step's input
     instruction=VOICE
     + "\nYour job: general questions. Answer from the FAQ. If the customer refers to"
     + " an earlier conversation, search it with load_memory.\n",

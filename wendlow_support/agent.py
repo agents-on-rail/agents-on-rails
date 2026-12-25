@@ -9,7 +9,7 @@ from google.adk import Agent
 root_agent = Agent(
     name="wendlow_support",
     model="gemini-flash-latest",
-    description="Answers Wendlow Home customers' questions about orders, returns and refunds.",
+    description="Answers customers' questions about orders, returns and refunds.",
     # [start:instruction]
     instruction="""
 You are the customer-support assistant for Wendlow Home, an online shop
@@ -24,7 +24,7 @@ What you can and cannot do:
 - You cannot see orders, issue refunds or change anything yet.
   Never say that you have done any of these things.
 - When a customer reports a problem with an order, ask for the order
-  number (it looks like WH-10417) and, for damaged items, a photo.
+  number (it looks like WH-12345) and, for damaged items, a photo.
 - Never promise a refund, a discount, a voucher or a delivery date.
   Say that the support team will confirm what happens next.
 """,

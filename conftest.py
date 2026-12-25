@@ -1,4 +1,4 @@
-"""Shared test setup: tests may add agents to the platform's register; undo that afterwards."""
+"""Shared test setup: undo what a test leaves in the platform's register and the refunds."""
 
 import pytest
 
@@ -11,3 +11,11 @@ def restore_register():
     yield
     REGISTRY.clear()
     REGISTRY.update(saved)
+
+
+@pytest.fixture(autouse=True)
+def no_refunds_yet():
+    """Refunds count towards an order's total, so every test starts with none."""
+    from services import payments
+
+    payments.REFUNDS.clear()

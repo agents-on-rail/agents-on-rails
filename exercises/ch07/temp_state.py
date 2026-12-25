@@ -3,16 +3,16 @@
 from google.adk import Context, Event, Workflow
 
 from services import tickets
-from wendlow_support.nodes import identify_customer, message_text
+from wendlow_support.nodes import identify_customer
 
 
-def measure(ctx: Context, node_input: str) -> Event:
+def measure(request_text: str) -> Event:
     """Record the message length for this turn only."""
-    return Event(output=node_input, state={"temp:message_length": len(node_input)})
+    return Event(state={"temp:message_length": len(request_text)})
 
 
-def log_ticket(ctx: Context, node_input) -> Event:
-    summary = message_text(node_input)
+def log_ticket(ctx: Context, request_text: str) -> Event:
+    summary = request_text
     if ctx.state.get("temp:message_length", 0) > 500:
         summary = "[long message] " + summary
     ticket = tickets.create_ticket(ctx.state.get("user:customer_name"), None, summary)

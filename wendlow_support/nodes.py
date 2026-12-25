@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 import re
 
 from google.adk import Context, Event
@@ -10,6 +9,7 @@ from google.genai import types
 
 from services import customers, orders, tickets
 
+from .archive import file_in_memory
 from .callbacks import CARD
 
 ORDER_ID = re.compile(r"\bWH-\d{5}\b", re.IGNORECASE)
@@ -62,7 +62,7 @@ def route_request(node_input: dict | None) -> Event:
 
 # [start:log-ticket]
 async def log_ticket(ctx: Context, node_input: str | None, request_text: str) -> Event:
-    """Always: record the message and reply as a ticket, and file them in the customer's memory."""
+    """Always: log a ticket, and file the conversation in the customer's memory."""
     open_tickets = list(ctx.state.get("user:open_tickets", []))  # a copy
     reply = message_text(node_input)  # empty if it was blocked
     ticket = tickets.create_ticket(
@@ -79,14 +79,7 @@ async def log_ticket(ctx: Context, node_input: str | None, request_text: str) ->
         types.Part.from_bytes(data=ticket_text(ticket).encode(), mime_type="text/plain"),
     )
     # [end:save-ticket]
-    # [start:add-to-memory]
-    try:
-        await ctx.add_session_to_memory()  # this conversation becomes searchable later
-    except ValueError:
-        pass  # no memory service configured (for example, in some tests)
-    except Exception:  # memory is down: the ticket matters more, so note it and carry on
-        logging.getLogger(__name__).exception("conversation not filed in memory")
-    # [end:add-to-memory]
+    await file_in_memory(ctx)  # so that later conversations can find this one
     return Event(
         state={
             "last_ticket": ticket["ticket_id"],

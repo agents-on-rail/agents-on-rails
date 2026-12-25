@@ -36,3 +36,20 @@ async def test_old_orders_are_refused(monkeypatch):
     result = [fr.response for e in events for fr in e.get_function_responses()][-1]
     assert result["status"] == "blocked"
     assert "refunds_issued" not in session.state
+
+
+@pytest.mark.asyncio
+async def test_unknown_orders_are_refused():
+    events, session = await run_once(agent("WH-99999", "59.99"), "refund")
+    result = [fr.response for e in events for fr in e.get_function_responses()][-1]
+    assert result == {"status": "blocked", "message": "There is no order WH-99999."}
+    assert "refunds_issued" not in session.state
+
+
+@pytest.mark.asyncio
+async def test_the_same_refund_twice_is_listed_once():
+    call = ("issue_refund", {"order_id": "WH-10417", "amount": "20.00", "reason": "wrong item"})
+    refunds = agent("WH-10417", "20.00")
+    refunds.model = ScriptedLlm(replies=[call, call, "ok"])
+    _, session = await run_once(refunds, "refund")
+    assert len(session.state["refunds_issued"]) == 1

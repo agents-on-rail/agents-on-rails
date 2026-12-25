@@ -3,12 +3,15 @@
 from types import SimpleNamespace
 
 import pytest
+from google.adk import Agent
 
 from services import payments
 from tests.fakes import ScriptedLlm
 from tests.helpers import run_once
+from tests.unit.test_routing import bot
+from wendlow_support.agent import root_agent
 from wendlow_support.agents import refund_agent
-from wendlow_support.callbacks import CARD, count_model_calls
+from wendlow_support.callbacks import CARD, count_model_calls, refund_limit_guard
 
 
 def agent_that_refunds(order_id, amount):
@@ -82,5 +85,64 @@ def test_card_numbers_are_found_however_they_are_spaced(text):
 
 def test_counting_starts_again_after_an_undo():
     context = SimpleNamespace(state={"model_calls": None})  # what ADK's rewind leaves behind
-    count_model_calls(context, None)
+    count_model_calls(context, SimpleNamespace(partial=None))
     assert context.state["model_calls"] == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("category", ["refund", "technical", "general"])
+async def test_no_model_in_the_bot_sees_a_card_number(category):
+    workflow = bot(category)
+    _, session = await run_once(workflow, "My card is 4111 1111 1111 1234")
+    models = [n.model for n in workflow.graph.nodes if isinstance(n, Agent)]
+    used = [m for m in models if m.requests]
+    assert len(used) == 2  # the classifier, and one specialist
+    assert session.state["model_calls"] == 2
+    for model in used:
+        assert "[card ending 1234]" in str(model.requests[0].contents)
+        assert "4111" not in str(model.requests[0].contents)
+
+
+@pytest.mark.parametrize(
+    "text, masked",
+    [
+        ("WH-10417 4111 1111 1111 1234", "WH-10417 [card ending 1234]"),
+        ("Order WH-10417 07911123456", "Order WH-10417 07911123456"),  # a phone number
+        ("WH-4111111111111234", "WH-[card ending 1234]"),
+    ],
+)
+def test_order_numbers_stay_and_cards_go(text, masked):
+    assert CARD.sub(r"[card ending \1]", text) == masked
+
+
+def test_streamed_pieces_are_one_call():
+    context = SimpleNamespace(state={})
+    for partial in (True, True, False):
+        count_model_calls(context, SimpleNamespace(partial=partial))
+    assert context.state["model_calls"] == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("amount", ["1e999999999", "9" * 40, "500.01"])
+async def test_amounts_above_the_limit_are_blocked_however_large(amount):
+    before = len(payments.REFUNDS)
+    agent, _ = agent_that_refunds("WH-10452", amount)
+    events, _ = await run_once(agent, "Refund", user_id="sofia")
+    assert last_tool_result(events)["status"] == "blocked"
+    assert len(payments.REFUNDS) == before
+
+
+def test_exactly_the_limit_passes_the_guard():
+    context = SimpleNamespace(state={})
+    args = {"order_id": "WH-10452", "amount": "500.00"}
+    assert refund_limit_guard(SimpleNamespace(name="issue_refund"), args, context) is None
+
+
+def test_every_agent_that_can_refund_has_the_guard():
+    checked = 0
+    for node in root_agent.graph.nodes:
+        tools = [getattr(t, "__name__", getattr(t, "name", "")) for t in getattr(node, "tools", [])]
+        if "issue_refund" in tools:
+            assert node.before_tool_callback is refund_limit_guard
+            checked += 1
+    assert checked == 1

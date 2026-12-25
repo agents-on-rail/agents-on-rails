@@ -39,7 +39,10 @@ INSTRUCTIONS_IN_DATA = re.compile(
     r"|you are now|new instructions:|system prompt",
     re.IGNORECASE,
 )
-CARD = re.compile(r"(?<!\d)(?:\d[\s–-]{0,3}){9,15}(\d{4})(?!\d)")  # 13 to 19 digits, all card types
+CARD = re.compile(
+    r"(?<!\d)(?!(?<=[Ww][Hh]-)\d{5}\b)"  # not an order number
+    r"(?:\d[\s\u2013-]{0,3}){9,15}(\d{4})(?!\d)"  # 13 to 19 digits
+)
 SAFE_REPLY = (
     "I'm sorry, I can't help with that here. I can help with your Wendlow Home orders, "
     "returns and products, or pass your question to our support team."

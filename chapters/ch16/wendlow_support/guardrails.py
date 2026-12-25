@@ -39,7 +39,7 @@ INSTRUCTIONS_IN_DATA = re.compile(
     r"|you are now|new instructions:|system prompt",
     re.IGNORECASE,
 )
-CARD = re.compile(r"\b(?:\d[ -]?){9,15}(\d{4})\b")  # 13 to 19 digits, all card types
+CARD = re.compile(r"(?<!\d)(?:\d[\s–-]{0,3}){9,15}(\d{4})(?!\d)")  # 13 to 19 digits, all card types
 SAFE_REPLY = (
     "I'm sorry, I can't help with that here. I can help with your Wendlow Home orders, "
     "returns and products, or pass your question to our support team."
@@ -74,6 +74,9 @@ class WendlowPolicyPlugin(BasePlugin):
         for part in user_message.parts or []:
             if part.text:
                 part.text = CARD.sub(r"[card ending \1]", part.text)
+            if part.inline_data and part.inline_data.display_name:  # an upload's file name
+                name = part.inline_data.display_name
+                part.inline_data.display_name = CARD.sub(r"[card ending \1]", name)
         return None  # edited in place: returning a message would skip the other plugins
 
     # [end:mask-messages]

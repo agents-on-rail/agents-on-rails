@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 
 from google.adk import Context, Event
@@ -77,6 +78,8 @@ async def log_ticket(ctx: Context, node_input: str) -> Event:
         await ctx.add_session_to_memory()  # this conversation becomes searchable later
     except ValueError:
         pass  # no memory service configured (for example, in some tests)
+    except Exception:  # memory is down: the ticket matters more, so note it and carry on
+        logging.getLogger(__name__).exception("conversation not filed in memory")
     # [end:add-to-memory]
     return Event(state={"last_ticket": ticket["ticket_id"], "user:open_tickets": open_tickets})
 

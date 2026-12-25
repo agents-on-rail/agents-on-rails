@@ -11,7 +11,7 @@ from google.adk.tools import load_artifacts, load_memory, preload_memory
 from google.adk.tools.agent_tool import AgentTool
 from google.adk.tools.skill_toolset import SkillToolset
 from google.genai import types
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .callbacks import count_model_calls, mask_card_numbers, refund_limit_guard
 from .tools import (
@@ -52,6 +52,12 @@ class RequestType(BaseModel):
             "general: anything else."
         )
     )
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def unknown_is_general(cls, value):
+        """An answer that isn't on the list becomes "general", instead of stopping the run."""
+        return value if value in ("refund", "technical", "general") else "general"
 
 
 classifier = Agent(

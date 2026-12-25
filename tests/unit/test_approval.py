@@ -1,13 +1,16 @@
 """Chapter 14: a refund the guard stopped waits for a supervisor, then is carried out or not."""
 
+import asyncio
+from decimal import Decimal
+
 import pytest
 from google.adk import Runner, Workflow
 from google.adk.apps import App
 from google.adk.apps.app import ResumabilityConfig
 from google.adk.artifacts import InMemoryArtifactService
 from google.adk.sessions import InMemorySessionService
-from google.adk.workflow._errors import WorkflowDataError
 from google.genai import types
+from pydantic import ValidationError
 
 from services import payments
 from tests.fakes import ScriptedLlm
@@ -100,8 +103,10 @@ async def test_nonsense_decision_is_refused():
     runner = runner_with(blocked_then_told())
     await sofia_asks(runner)
     item = client.APPROVALS.pop()
-    with pytest.raises(WorkflowDataError):  # ADK checks the reply against Decision
+    with pytest.raises(ValidationError):  # refused before it is sent
         await client.decide(runner, item, {"ok": "sure"})
+    replies = await client.decide(runner, item, {"approved": True, "supervisor": "khushi"})
+    assert "is approved (R-" in replies[0]  # so the refund can still be settled
 
 
 @pytest.mark.asyncio
@@ -120,3 +125,52 @@ async def test_an_approval_still_needs_the_photo():
     replies = await client.decide(runner, item, {"approved": True, "supervisor": "khushi"})
     assert "approved, but could not be issued yet" in replies[0]  # the photo check ran again
     assert len(payments.REFUNDS) == before
+
+
+@pytest.mark.asyncio
+async def test_a_supervisor_may_type_their_name_in_any_case():
+    runner = runner_with(blocked_then_told())
+    await sofia_asks(runner)
+    item = client.APPROVALS.pop()
+    replies = await client.decide(runner, item, {"approved": True, "supervisor": " Khushi "})
+    assert "is approved (R-" in replies[0]
+
+
+@pytest.mark.asyncio
+async def test_an_extra_argument_from_the_model_does_not_stop_an_approved_refund():
+    runner = runner_with([("issue_refund", {**SOFA, "currency": "USD"}), "Passed on."])
+    await sofia_asks(runner)
+    item = client.APPROVALS.pop()
+    replies = await client.decide(runner, item, {"approved": True, "supervisor": "khushi"})
+    assert "is approved (R-" in replies[0]
+
+
+@pytest.mark.asyncio
+async def test_an_approval_covers_only_the_total_the_supervisor_was_shown():
+    asked = {**SOFA, "amount": "600.00"}
+    runner = runner_with([("issue_refund", asked), "Passed on."])
+    await sofia_asks(runner)
+    item = client.APPROVALS.pop()
+    payments.send_refund("WH-10452", Decimal("490.00"), "another chat", "other-run")
+    before = len(payments.REFUNDS)
+    replies = await client.decide(runner, item, {"approved": True, "supervisor": "khushi"})
+    assert "could not be issued yet" in replies[0] and len(payments.REFUNDS) == before
+
+
+@pytest.mark.asyncio
+async def test_two_refunds_asked_for_at_the_same_moment_can_both_be_settled():
+    chair = {**SOFA, "amount": "800.00"}
+    runner = runner_with(
+        [("issue_refund", SOFA), ("issue_refund", chair), "Passed on.", "Passed on."]
+    )
+    client.APPROVALS.clear()
+    session = await runner.session_service.create_session(
+        app_name="wendlow_support", user_id="sofia"
+    )
+    await asyncio.gather(
+        client.ask(runner, "sofia", session.id, "Refund my sofa WH-10452"),
+        client.ask(runner, "sofia", session.id, "And part of WH-10452"),
+    )
+    declined = {"approved": False, "supervisor": "khushi"}
+    for item in list(client.APPROVALS):
+        assert "could not approve" in (await client.decide(runner, item, declined))[0]

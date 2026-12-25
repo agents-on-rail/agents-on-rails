@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 from google.genai import types
 
-from services import payments
+from services import orders, payments
 from wendlow_support.callbacks import refund_limit_guard
 from wendlow_support.tools import issue_refund, refund_partial_return
 
@@ -102,3 +102,43 @@ async def test_an_impossible_return_is_refused_without_asking_a_supervisor():
     wrong = {**MUG, "sku": "NO-SUCH-ITEM", "reason": "changed mind"}
     assert (await guarded(refund_partial_return, wrong, ctx))["status"] == "error"
     assert "pending_refund" not in ctx.state
+
+
+def customer_wrote(ctx, text):
+    said = types.Content(role="user", parts=[types.Part(text=text)])
+    ctx.session.events.append(SimpleNamespace(author="user", content=said))
+    return ctx
+
+
+@pytest.mark.asyncio
+async def test_the_customers_words_ask_for_a_photo_in_a_partial_return_too():
+    ctx = customer_wrote(Ctx("ananya"), "One of my mugs arrived broken")
+    result = await refund_partial_return(**MUG, reason="changed mind", tool_context=ctx)
+    assert result["status"] == "needs_photo"
+
+
+@pytest.mark.asyncio
+async def test_one_item_cannot_be_returned_twice(monkeypatch):
+    items = [
+        {"sku": "PEBBLE-MUG", "name": "Pebble stoneware mug", "qty": 1, "price": "15.00"},
+        {"sku": "LAMP", "name": "Lamp", "qty": 1, "price": "300.00"},
+    ]
+    order = {**orders.ORDERS["WH-10399"], "items": items}
+    monkeypatch.setitem(orders.ORDERS, "WH-10399", order)
+    monkeypatch.setattr(payments, "REFUNDS", [])
+    first = await refund_partial_return(**MUG, reason="x", tool_context=Ctx("ananya", "e-1"))
+    again = await refund_partial_return(**MUG, reason="x", tool_context=Ctx("ananya", "e-2"))
+    assert first["status"] == "refunded" and again["status"] == "error"
+    assert "Already refunded: 1 of the 1 bought" in again["message"]
+
+
+@pytest.mark.asyncio
+async def test_a_broken_mug_and_an_unwanted_one_are_two_refunds(monkeypatch):
+    monkeypatch.setattr(payments, "REFUNDS", [])
+    ctx = Ctx("ananya", photo=True)  # one message, so one run
+    broken = await refund_partial_return(
+        **{**MUG, "damaged": True}, reason="broken", tool_context=ctx
+    )
+    unwanted = await refund_partial_return(**MUG, reason="changed mind", tool_context=ctx)
+    assert (broken["amount"], unwanted["amount"]) == ("13.50", "12.82")
+    assert broken["refund_id"] != unwanted["refund_id"]

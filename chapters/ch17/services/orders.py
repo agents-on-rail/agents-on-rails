@@ -6,7 +6,7 @@ Dates are relative to "today" so the story never goes out of date (story bible, 
 from __future__ import annotations
 
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 
 def _days_ago(n: int) -> str:
@@ -59,16 +59,20 @@ ORDERS: dict[str, dict] = {
 
 def get_order(order_id: str) -> dict | None:
     """Return a copy of the order with its delivery date, or None if it does not exist."""
-    order = ORDERS.get(order_id.strip().upper())
+    order_id = str(order_id).strip().upper()
+    order = ORDERS.get(order_id)
     if order is None:
         return None
-    result = {"order_id": order_id.strip().upper(), **order}
+    result = {"order_id": order_id, **order}
     result["delivered_on"] = _days_ago(order["delivered_days_ago"])
     return result
 
 
 def order_total(order: dict) -> Decimal:
     """What the customer actually paid, after any order-level discount."""
-    gross = sum(Decimal(i["price"]) * i["qty"] for i in order["items"])
-    rate = Decimal(order["order_discount_rate"])
-    return (gross * (1 - rate)).quantize(Decimal("0.01"))
+    rate = 1 - Decimal(order["order_discount_rate"])
+    total = Decimal("0.00")
+    for item in order["items"]:  # each unit price is rounded first, as on the receipt
+        paid = (Decimal(item["price"]) * rate).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        total += paid * item["qty"]
+    return total

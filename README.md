@@ -21,7 +21,9 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 ```
 
-Your key goes in `~/agents-on-rails/.env`: section 2.5 moves it there from the agent that `adk create` makes. One `.env` in the repository's root folder serves everything in the repository, `my-work` included: ADK looks for `.env` in the agent's folder and then in each folder above it. `.env.example` shows what goes in it, including the option with no key (Appendix B, section B.6). Never commit `.env`: it holds your key, and `.gitignore` already excludes it.
+If Ubuntu says that `ensurepip` is not available, run `sudo apt install python3-venv` and create the environment again.
+
+Your key goes in `~/agents-on-rails/.env`: section 2.5 moves it there from the agent that `adk create` makes. One `.env` in the repository's root folder serves everything in the repository, `my-work` included: ADK looks for `.env` in the agent's folder and then in each folder above it. If you aren't following the book, run `cp .env.example .env` and put your key in it. `.env.example` also shows the option with no key (Appendix B, section B.6). Never commit `.env`: it holds your key, and `.gitignore` already excludes it.
 
 `my-work/` is your own folder: Git ignores everything you put in it.
 
@@ -32,8 +34,8 @@ Only one ADK Web can run at a time: stop the previous one (Ctrl+C in its window)
 ```bash
 source ~/agents-on-rails/.venv/bin/activate   # from any folder
 cd ~/agents-on-rails/chapters/ch20
-adk web                   # open http://127.0.0.1:8000 and choose wendlow_support; Ctrl+C stops it
-adk run wendlow_support   # or talk to the bot in the terminal; type exit to finish
+adk web                   # needs your key; open http://127.0.0.1:8000 and choose wendlow_support; Ctrl+C stops it
+adk run wendlow_support   # needs your key; or talk to the bot in the terminal; type exit to finish
 python -m pytest -q       # this chapter's tests: no API key, no network
 ```
 

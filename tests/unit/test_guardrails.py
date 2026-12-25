@@ -100,3 +100,13 @@ async def test_customer_sees_the_paused_message(monkeypatch):
     runner = make_runner()
     session = await runner.session_service.create_session(app_name="wendlow_support", user_id="o")
     assert await ask(runner, "o", session.id, "Hello") == [PAUSED_REPLY]
+
+
+@pytest.mark.asyncio
+async def test_a_card_number_in_a_file_name_is_masked():
+    blob = types.Blob(data=b"x", mime_type="image/jpeg", display_name="4111 1111 1111 1234.jpg")
+    message = types.Content(role="user", parts=[types.Part(inline_data=blob)])
+    await WendlowPolicyPlugin().on_user_message_callback(
+        invocation_context=None, user_message=message
+    )
+    assert message.parts[0].inline_data.display_name == "[card ending 1234].jpg"

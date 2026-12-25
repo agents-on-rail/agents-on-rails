@@ -69,3 +69,11 @@ async def test_parallel_checks_join_both_results():
 async def test_dynamic_loop_stops_when_a_step_works():
     events, _ = await run_once(dynamic_troubleshooter, "go")
     assert {"attempts": 3} in [e.output for e in events]
+
+
+@pytest.mark.asyncio
+async def test_an_unexpected_category_still_gets_a_reply_and_a_ticket():
+    before = len(tickets.TICKETS)
+    events, _ = await run_once(bot("lottery"), "My order WH-10417")
+    assert texts(events, "general_agent") == ["general reply"]
+    assert len(tickets.TICKETS) == before + 1

@@ -3,7 +3,7 @@
 from typing import Literal
 
 from google.adk import Agent
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .callbacks import count_model_calls, mask_card_numbers, refund_limit_guard
 from .tools import get_refund_policy, issue_refund, lookup_order, search_faq
@@ -37,6 +37,12 @@ class RequestType(BaseModel):
             "general: anything else."
         )
     )
+
+    @field_validator("category", mode="before")
+    @classmethod
+    def unknown_is_general(cls, value):
+        """An answer that isn't on the list becomes "general", instead of stopping the run."""
+        return value if value in ("refund", "technical", "general") else "general"
 
 
 classifier = Agent(

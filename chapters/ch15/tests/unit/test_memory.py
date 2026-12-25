@@ -52,3 +52,17 @@ async def test_memory_is_kept_per_customer():
     await run_once(first, "The app crashes when pairing", user_id="ethan", memory_service=memory)
     found = await memory.search_memory(app_name="wendlow_support", user_id="sofia", query="pairing")
     assert found.memories == []
+
+
+class BrokenMemory(InMemoryMemoryService):
+    async def add_session_to_memory(self, session):
+        raise ConnectionError("memory is down")
+
+
+@pytest.mark.asyncio
+async def test_the_ticket_is_kept_when_memory_is_down():
+    bot, _ = scripted_bot("general", "general_agent", "Delivery is free.")
+    _, session = await run_once(
+        bot, "Is delivery free?", user_id="ethan", memory_service=BrokenMemory()
+    )
+    assert session.state["last_ticket"] in session.state["user:open_tickets"]

@@ -17,6 +17,7 @@ from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
 from .agent import app
+from .approval import Decision
 
 
 # [start:runner]
@@ -87,8 +88,10 @@ async def _run(runner, user_id, session_id, message, invocation_id=None, stop=No
 # [start:decide]
 async def decide(runner: Runner, item: dict, decision: dict) -> list[str]:
     """The supervisor's answer goes back into the waiting run; returns what the customer sees."""
+    # Checked before it is sent: ADK stores an answer first, and can't take a bad one back.
+    checked = Decision.model_validate(decision).model_dump()
     response = types.FunctionResponse(
-        id=item["call_id"], name="adk_request_input", response=decision
+        id=item["call_id"], name="adk_request_input", response=checked
     )
     message = types.Content(role="user", parts=[types.Part(function_response=response)])
     return await _run(

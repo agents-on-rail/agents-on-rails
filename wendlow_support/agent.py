@@ -11,7 +11,7 @@ from .tools import get_refund_policy, lookup_order, search_faq
 root_agent = Agent(
     name="wendlow_support",
     model="gemini-flash-latest",
-    description="Answers Wendlow Home customers' questions about orders, returns and refunds.",
+    description="Answers customers' questions about orders, returns and refunds.",
     # [start:instruction]
     instruction="""
 You are the customer-support assistant for Wendlow Home, an online shop

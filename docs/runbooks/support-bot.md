@@ -25,7 +25,7 @@ gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
 ```
 
 Use `--update-env-vars`, never `--set-env-vars`: `--set-env-vars` replaces all the service's
-settings, including the session and artifact addresses.
+settings, including the ones that send its Gemini calls through Agent Platform.
 
 Check that it worked: send one test message (`deploy/README.md`, step 12). The reply should
 be the paused message, and the trace should show no model or tool calls.

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from google.adk.tools.tool_context import ToolContext
 
-from services import customers, faq, orders, payments
+from services import faq, orders, payments
 
 POLICY_FILE = Path(__file__).parent.parent / "services" / "policy.md"
 
@@ -55,19 +55,18 @@ def lookup_order(order_id: str, tool_context: ToolContext) -> dict:
         order: items, prices in US dollars, delivery date and status. "paid"
         is the total after any discount.
     """
-    order = orders.get_order(order_id)
-    account = customers.get_account(tool_context.user_id)
-    # Data is read as the customer would see it: someone else's order is "not found".
-    if order is None or account is None or order["customer"] != account["name"]:
+    # Read as the customer would see it: someone else's order is "not found".
+    order = orders.get_order_for(tool_context.user_id, order_id)
+    if order is None:
         return {
             "status": "not_found",
-            "message": f"No order {order_id} on this customer's account. Ask them to check it.",
+            "message": f"No order {order_id} on this account. Ask them to check.",
         }
     return {
         "status": "found",
         "order": order,
         "paid": str(orders.order_total(order)),
-        "guidance": "If the customer reports damage, ask for a photo before discussing a refund.",
+        "guidance": "For damage, ask for a photo before discussing a refund.",
     }
 
 
@@ -101,9 +100,9 @@ def issue_refund(order_id: str, amount: str, reason: str, tool_context: ToolCont
     Returns:
         A dict with "status" ("refunded" or "error") and the refund's details.
     """
-    order = orders.get_order(order_id)
+    order = orders.get_order_for(tool_context.user_id, order_id)  # as in lookup_order
     if order is None:
-        return {"status": "error", "message": f"There is no order {order_id}."}
+        return {"status": "error", "message": f"No order {order_id} on this customer's account."}
     try:
         value = Decimal(amount).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from decimal import Decimal, InvalidOperation
 
@@ -95,10 +96,30 @@ def mask_card_numbers(
         for part in content.parts or []:
             if part.text:
                 part.text = CARD.sub(r"[card ending \1]", part.text)
+            result = part.function_response
+            if result and result.name == "load_memory":  # old messages, as the customer typed them
+                found = json.dumps(result.response, default=lambda m: m.model_dump(mode="json"))
+                result.response = json.loads(CARD.sub(r"[card ending \1]", found))
     return None  # carry on with the (edited) request
 
 
 # [end:mask-cards]
+
+
+# [start:memory-unavailable]
+def memory_unavailable(
+    tool: BaseTool,
+    args: dict,
+    tool_context: ToolContext,
+    error: Exception,
+) -> dict | None:
+    """When a tool fails: if it was the memory search, let the agent answer without it."""
+    if tool.name != "load_memory":
+        return None  # any other failure stops the run, as before
+    return {"status": "error", "message": "Past conversations can't be searched right now."}
+
+
+# [end:memory-unavailable]
 
 
 # [start:log-usage]

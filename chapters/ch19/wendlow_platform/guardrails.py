@@ -13,6 +13,7 @@ from typing import Any
 from google.adk.models.llm_response import LlmResponse
 from google.adk.plugins.base_plugin import BasePlugin
 from google.genai import types
+from pydantic import BaseModel
 
 # [start:allowed-tools]
 # Default deny: an agent may call only the tools listed for it here.
@@ -56,6 +57,8 @@ PAUSED_REPLY = (
 
 def _scrub(value: Any) -> Any:
     """Replace any text in a tool result that reads like instructions to the model."""
+    if isinstance(value, BaseModel):  # load_memory returns an object, not a dict
+        value = value.model_dump(mode="json", exclude_none=True)
     if isinstance(value, str) and INSTRUCTIONS_IN_DATA.search(value):
         return "[removed by Wendlow policy: text that looked like instructions]"
     if isinstance(value, dict):

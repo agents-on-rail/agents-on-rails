@@ -3,24 +3,23 @@
 import pytest
 from google.adk.apps import App
 from google.adk.artifacts import InMemoryArtifactService
-from google.adk.plugins.save_files_as_artifacts_plugin import SaveFilesAsArtifactsPlugin
 from google.genai import types
 
 from services import payments
-from tests.fakes import ScriptedLlm
+from tests.fakes import JPEG, ScriptedLlm
 from tests.helpers import run_app
-from wendlow_support.agent import root_agent
+from wendlow_support.agent import app, root_agent
 from wendlow_support.agents import refund_agent
 
 REFUND = ("issue_refund", {"order_id": "WH-10417", "amount": "59.99", "reason": "cracked jug"})
 PHOTO = types.Part(
-    inline_data=types.Blob(mime_type="image/jpeg", data=b"\xff\xd8fake", display_name="jug.jpg")
+    inline_data=types.Blob(mime_type="image/jpeg", data=JPEG, display_name="jug.jpg")
 )
 
 
 def refund_app():
     agent = refund_agent.model_copy(update={"model": ScriptedLlm(replies=[REFUND, "Done."])})
-    return App(name="wendlow_support", root_agent=agent, plugins=[SaveFilesAsArtifactsPlugin()])
+    return App(name=app.name, root_agent=agent, plugins=app.plugins)
 
 
 def tool_results(events):
@@ -59,9 +58,9 @@ async def test_every_ticket_is_saved_as_an_artifact():
         if getattr(node, "name", None) == "general_agent":
             node.model = ScriptedLlm(replies=["Delivery is free."])
     artifacts = InMemoryArtifactService()
-    app = App(name="wendlow_support", root_agent=graph)
+    bot = App(name=app.name, root_agent=graph)
     _, session = await run_app(
-        app, [types.Part(text="Is delivery free?")], artifact_service=artifacts
+        bot, [types.Part(text="Is delivery free?")], artifact_service=artifacts
     )
     names = await artifacts.list_artifact_keys(
         app_name="wendlow_support", user_id="olivia", session_id=session.id

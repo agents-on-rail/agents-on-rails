@@ -20,5 +20,6 @@ web_research = Agent(
     tools=[google_search],
 )
 
-web_research_tool = AgentTool(agent=web_research)
+# Without the second argument, the calling agent gets the answer but not its sources.
+web_research_tool = AgentTool(agent=web_research, propagate_grounding_metadata=True)
 # [end:search-agent]

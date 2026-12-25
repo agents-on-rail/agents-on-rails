@@ -124,15 +124,23 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
         value = Decimal(amount).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         return {"status": "error", "message": f"'{amount}' is not an amount."}
-    if value <= 0 or value > orders.order_total(order):
-        return {"status": "error", "message": "The amount must be between 0 and what was paid."}
+    # The same request in the same run is one refund, however often the tool runs.
+    request_id = f"{tool_context.invocation_id}:{order['order_id']}:{value}"
+    if earlier := payments.find_refund(request_id):
+        return {"status": "refunded", **payments.receipt(earlier)}
+    left = orders.order_total(order) - payments.refunded_so_far(order["order_id"])
+    if not value.is_finite() or not 0 < value <= left:  # "NaN" is a Decimal too
+        return {
+            "status": "error",
+            "message": f"The amount must be above $0 and at most ${left}, what is left to refund.",
+        }
     if any(w in reason.lower() for w in DAMAGE_WORDS) and not await _has_photo(tool_context):
         return {
             "status": "needs_photo",
             "message": "Damaged items need a photo. Ask the customer to upload one.",
         }
-    refund = payments.send_refund(order["order_id"], value, reason)
-    return {"status": "refunded", **refund}
+    refund = payments.send_refund(order["order_id"], value, reason, request_id)
+    return {"status": "refunded", **payments.receipt(refund)}
 
 
 # [end:issue-refund]

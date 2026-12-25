@@ -1,4 +1,4 @@
-"""Wendlow Home's systems, faked for the book (story bible, section 4).
+"""Wendlow Home's systems, faked for the book.
 
-Nothing here moves money or touches a real system. The data matches story/wendlow-home.md.
+Nothing here moves money or touches a real system.
 """

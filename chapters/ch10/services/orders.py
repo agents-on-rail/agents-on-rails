@@ -17,6 +17,7 @@ def _days_ago(n: int) -> str:
 # [start:orders]
 ORDERS: dict[str, dict] = {
     "WH-10417": {
+        "account": "olivia",
         "customer": "Olivia Bennett",
         "region": "UK",
         "items": [{"sku": "HARLOW-BLENDER", "name": "Harlow blender", "qty": 1, "price": "59.99"}],
@@ -25,6 +26,7 @@ ORDERS: dict[str, dict] = {
         "status": "delivered",
     },
     "WH-10388": {
+        "account": "ethan",
         "customer": "Ethan Brooks",
         "region": "US",
         "items": [
@@ -35,6 +37,7 @@ ORDERS: dict[str, dict] = {
         "status": "delivered",
     },
     "WH-10452": {
+        "account": "sofia",
         "customer": "Sofía Martín",
         "region": "ES",
         "items": [
@@ -45,6 +48,7 @@ ORDERS: dict[str, dict] = {
         "status": "delivered",
     },
     "WH-10399": {
+        "account": "ananya",
         "customer": "Ananya Iyer",
         "region": "IN",
         "items": [
@@ -67,6 +71,12 @@ def get_order(order_id: str) -> dict | None:
     result = {"order_id": order_id, **deepcopy(order)}  # changing it must not change ours
     result["delivered_on"] = _days_ago(order["delivered_days_ago"])
     return result
+
+
+def get_order_for(user_id: str, order_id: str) -> dict | None:
+    """The order, if it belongs to this signed-in user. Otherwise None, as if it did not exist."""
+    order = get_order(order_id)
+    return order if order and order["account"] == user_id else None
 
 
 def order_total(order: dict) -> Decimal:

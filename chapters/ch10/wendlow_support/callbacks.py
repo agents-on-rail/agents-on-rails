@@ -11,7 +11,7 @@ from google.adk.models.llm_response import LlmResponse
 from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 
-from services import payments
+from services import orders, payments
 
 from .policy import REFUND_LIMIT, to_cents
 
@@ -25,6 +25,8 @@ def refund_limit_guard(
     """Before every tool call: stop a refund that goes over the limit."""
     if tool.name != "issue_refund":
         return None  # not a refund: let the call go ahead
+    if orders.get_order_for(tool_context.user_id, args.get("order_id")) is None:
+        return None  # not this customer's order: the tool refuses it
     try:
         amount = to_cents(Decimal(str(args.get("amount"))))
         amount = amount if amount.is_finite() else None  # "NaN" is a Decimal too

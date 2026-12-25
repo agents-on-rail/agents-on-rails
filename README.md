@@ -68,7 +68,7 @@ From the repository's root folder, for the latest code:
 pytest
 ```
 
-Unit tests never call a model and need no key. The last line says how many passed, followed by a count of warnings. They come from libraries that ADK installs, not from the book's code: a `DeprecationWarning` that begins *Legacy A2A tracing is deprecated*, and from Chapter 7, on Python 3.12 or later, a few from `aiosqlite` that begin *Binding 1 ('?1') is a named parameter*. You can ignore them.
+Unit tests never call a model and need no key. The last line says how many passed, followed by a count of warnings. They come from libraries that ADK installs, not from the book's code: a `DeprecationWarning` that begins *Legacy A2A tracing is deprecated*, and from Chapter 7, on some versions of Python 3.12, a few from `aiosqlite` that begin *Binding 1 ('?1') is a named parameter*. You can ignore them.
 
 To evaluate the bot against a real model (Chapter 15), from `chapters/ch15` or a later chapter folder. It calls Gemini, so it needs your key:
 

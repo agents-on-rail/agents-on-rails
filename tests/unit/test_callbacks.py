@@ -1,12 +1,14 @@
 """Chapter 6: the refund-limit guard stops large refunds whatever the model decides."""
 
+from types import SimpleNamespace
+
 import pytest
 
 from services import payments
 from tests.fakes import ScriptedLlm
 from tests.helpers import run_once
 from wendlow_support.agents import refund_agent
-from wendlow_support.callbacks import CARD
+from wendlow_support.callbacks import CARD, count_model_calls
 
 
 def agent_that_refunds(order_id, amount):
@@ -69,3 +71,17 @@ async def test_model_calls_are_counted():
     agent, _ = agent_that_refunds("WH-10417", "59.99")
     _, session = await run_once(agent, "Refund")
     assert session.state["model_calls"] == 2
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["card4111111111111234", "4111  1111  1111  1234", "4111 - 1111 - 1111 - 1234"],
+)
+def test_card_numbers_are_found_however_they_are_spaced(text):
+    assert "1111" not in CARD.sub(r"[card ending \1]", text)
+
+
+def test_counting_starts_again_after_an_undo():
+    context = SimpleNamespace(state={"model_calls": None})  # what ADK's rewind leaves behind
+    count_model_calls(context, None)
+    assert context.state["model_calls"] == 1

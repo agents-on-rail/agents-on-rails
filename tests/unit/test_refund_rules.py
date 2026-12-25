@@ -18,7 +18,8 @@ class Ctx(SimpleNamespace):
     """The parts of ToolContext the refund tool uses. A new run has a new invocation_id."""
 
     def __init__(self, user_id, run="e-1"):
-        super().__init__(user_id=user_id, invocation_id=run, state={})
+        session = SimpleNamespace(events=[])
+        super().__init__(user_id=user_id, invocation_id=run, state={}, session=session)
 
 
 async def refund(args, ctx):

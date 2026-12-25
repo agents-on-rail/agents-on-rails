@@ -46,7 +46,7 @@ SAFE_REPLY = (
 )
 PAUSED_REPLY = (
     "Our online assistant is paused for maintenance. Please email support@wendlowhome.example "
-    "and our team will reply within one working day."
+    "and our team will reply within one business day."
 )
 # [end:patterns]
 

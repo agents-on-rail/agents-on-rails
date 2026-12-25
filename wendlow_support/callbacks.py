@@ -11,6 +11,8 @@ from google.adk.models.llm_response import LlmResponse
 from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
 
+from services import payments
+
 from .policy import REFUND_LIMIT
 from .tools import quote_partial_return
 
@@ -29,9 +31,11 @@ def refund_amount(tool_name: str, args: dict, tool_context: ToolContext) -> Deci
                 bool(args.get("damaged")),
                 tool_context,
             )
-            return Decimal(quote["refund"]) if quote["status"] == "quoted" else None
-        return Decimal(str(args.get("amount")))
-    except (InvalidOperation, ValueError, TypeError):
+            # No quote (say, the wrong item): the tool will refuse too, and pay nothing.
+            return Decimal(quote["refund"]) if quote["status"] == "quoted" else Decimal(0)
+        amount = Decimal(str(args.get("amount")))
+        return amount if amount.is_finite() else None  # "NaN" and "Infinity" are Decimals too
+    except (InvalidOperation, ValueError, TypeError, AttributeError):
         return None
 
 
@@ -40,16 +44,19 @@ def refund_amount(tool_name: str, args: dict, tool_context: ToolContext) -> Deci
 
 # [start:refund-guard]
 def refund_limit_guard(tool: BaseTool, args: dict, tool_context: ToolContext) -> dict | None:
-    """Before every tool call: stop any refund above the limit, or any amount we cannot read."""
+    """Before every tool call: stop a refund that takes the order's total above the limit."""
     if tool.name not in REFUND_TOOLS:
         return None  # not a refund: let the call go ahead
     amount = refund_amount(tool.name, args, tool_context)
-    if amount is None or amount > REFUND_LIMIT:  # fail closed
+    earlier = payments.refunded_so_far(str(args.get("order_id")))  # small refunds add up
+    if amount is None or earlier + amount > REFUND_LIMIT:  # fail closed
+        so_far = {"already_refunded": str(earlier)} if earlier else {}
         tool_context.state["pending_refund"] = {
             "tool": tool.name,
             "args": dict(args),
             "order_id": args.get("order_id"),
             "amount": str(amount if amount is not None else args.get("amount")),
+            **so_far,
         }
         return {
             "status": "blocked",

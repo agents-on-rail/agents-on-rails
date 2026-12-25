@@ -7,7 +7,7 @@ from google.adk import Agent
 from google.adk.code_executors import BuiltInCodeExecutor
 from google.adk.planners import BuiltInPlanner
 from google.adk.skills import load_skill_from_dir
-from google.adk.tools import load_artifacts, load_memory, preload_memory
+from google.adk.tools import load_memory, preload_memory
 from google.adk.tools.agent_tool import AgentTool
 from google.adk.tools.skill_toolset import SkillToolset
 from google.genai import types
@@ -22,6 +22,7 @@ from .tools import (
     refund_partial_return,
     search_faq,
 )
+from .uploads import load_uploads
 
 MODEL = "gemini-flash-latest"
 
@@ -121,7 +122,7 @@ the customer what it says; never claim a refund that was not issued.
         refund_partial_return,  # the procedure, in code: quote, then refund
         AgentTool(agent=calculator),  # if needed: any other sum the model must check
         issue_refund,
-        load_artifacts,
+        load_uploads,
         returns_skills,  # how to talk a customer through a partial return
     ],
     # [end:refund-tools]

@@ -91,6 +91,11 @@ def get_refund_policy() -> dict:
 # [start:photo-check]
 PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
 DAMAGE_WORDS = ("damage", "broken", "crack", "faulty", "defect")
+OUR_MISTAKES = ("wrong item", "wrong color", "wrong colour", "missing", "never arrived")
+NEEDS_PHOTO = {
+    "status": "needs_photo",
+    "message": "Damaged items need a photo. Ask the customer to upload one.",
+}
 
 
 # [start:return-window]
@@ -108,6 +113,19 @@ def _outside_window(order: dict) -> dict | None:
 
 
 # [end:return-window]
+
+
+# [start:order-problem]
+def _order_problem(order_id: str, tool_context: ToolContext) -> dict | None:
+    """Why this order cannot be refunded to this customer at all, or None if it can."""
+    order = orders.get_order(order_id)
+    account = customers.get_account(tool_context.user_id)
+    if order is None or account is None or order["customer"] != account["name"]:
+        return {"status": "error", "message": f"No order {order_id} on this customer's account."}
+    return _outside_window(order)  # Chapter 20
+
+
+# [end:order-problem]
 
 
 async def _has_photo(tool_context: ToolContext) -> bool:
@@ -128,7 +146,8 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
 
     Use this only after you have looked up the order and checked the refund
     policy, and the refund is allowed by it. For damaged items, the customer
-    must have uploaded a photo of the damage first.
+    must have uploaded a photo of the damage first. For a change of mind, use
+    refund_partial_return instead, even for a whole order: it takes off the fee.
 
     Args:
         order_id: The order number, for example "WH-10417".
@@ -138,28 +157,50 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
     Returns:
         A dict with "status" ("refunded", "needs_photo" or "error") and details.
     """
+    if problem := _order_problem(order_id, tool_context):
+        return problem
+    damaged = any(w in reason.lower() for w in DAMAGE_WORDS)
+    if damaged and not await _has_photo(tool_context):
+        return dict(NEEDS_PHOTO)
+    if not damaged and not any(w in reason.lower() for w in OUR_MISTAKES):
+        return {
+            "status": "error",
+            "message": (
+                "Only damage, or a mistake of ours, is refunded without the restocking "
+                "fee. For a change of mind, use refund_partial_return."
+            ),
+        }
+    return _pay(order_id, amount, reason, tool_context)
+
+
+# [end:issue-refund]
+
+
+# [start:pay]
+def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, items="") -> dict:
+    """Every refund ends here: the checks on the order and the amount, then the payment."""
+    if problem := _order_problem(order_id, tool_context):
+        return problem
     order = orders.get_order(order_id)
-    account = customers.get_account(tool_context.user_id)
-    if order is None or account is None or order["customer"] != account["name"]:
-        return {"status": "error", "message": f"No order {order_id} on this customer's account."}
-    if late := _outside_window(order):  # Chapter 20
-        return late
     try:
         value = Decimal(amount).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         return {"status": "error", "message": f"'{amount}' is not an amount."}
-    if value <= 0 or value > orders.order_total(order):
-        return {"status": "error", "message": "The amount must be between 0 and what was paid."}
-    if any(w in reason.lower() for w in DAMAGE_WORDS) and not await _has_photo(tool_context):
+    # The same request in the same run is one refund, however often the tool runs.
+    request_id = f"{tool_context.invocation_id}:{order['order_id']}:{items or value}"
+    if earlier := payments.find_refund(request_id):
+        return {"status": "refunded", **payments.receipt(earlier)}
+    left = orders.order_total(order) - payments.refunded_so_far(order["order_id"])
+    if not value.is_finite() or not 0 < value <= left:  # "NaN" is a Decimal too
         return {
-            "status": "needs_photo",
-            "message": "Damaged items need a photo. Ask the customer to upload one.",
+            "status": "error",
+            "message": f"The amount must be above $0 and at most ${left}, what is left to refund.",
         }
-    refund = payments.send_refund(order["order_id"], value, reason)
-    return {"status": "refunded", **refund}
+    refund = payments.send_refund(order["order_id"], value, reason, request_id)
+    return {"status": "refunded", **payments.receipt(refund)}
 
 
-# [end:issue-refund]
+# [end:pay]
 
 
 # [start:quote]
@@ -180,12 +221,9 @@ def quote_partial_return(
     Returns:
         A dict with "status" and, when "quoted", the exact breakdown in US dollars.
     """
+    if problem := _order_problem(order_id, tool_context):
+        return problem
     order = orders.get_order(order_id)
-    account = customers.get_account(tool_context.user_id)
-    if order is None or account is None or order["customer"] != account["name"]:
-        return {"status": "error", "message": f"No order {order_id} on this customer's account."}
-    if late := _outside_window(order):  # Chapter 20
-        return late
     item = next((i for i in order["items"] if i["sku"] == sku), None)
     if item is None or not 0 < quantity <= item["qty"]:
         return {"status": "error", "message": "That item or quantity is not on the order."}
@@ -227,7 +265,10 @@ async def refund_partial_return(
     quote = quote_partial_return(order_id, sku, quantity, damaged, tool_context)
     if quote["status"] != "quoted":
         return quote
-    result = await issue_refund(order_id, quote["refund"], reason, tool_context)
+    if damaged and not await _has_photo(tool_context):  # no fee, so it needs evidence
+        return dict(NEEDS_PHOTO)
+    items = f"{quantity} x {sku}"
+    result = _pay(order_id, quote["refund"], reason, tool_context, items)
     return {**result, "quote": quote}
 
 

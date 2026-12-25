@@ -9,7 +9,7 @@ from google.genai import types
 
 from services import customers, orders, tickets
 
-from .archive import file_in_memory
+from .archive import file_in_memory, save_ticket_copy
 from .callbacks import CARD
 
 ORDER_ID = re.compile(r"\bWH-\d{5}\b", re.IGNORECASE)
@@ -42,11 +42,6 @@ def identify_customer(ctx: Context, node_input: types.Content) -> Event:
 # [end:identify-customer]
 
 
-def ticket_text(ticket: dict) -> str:
-    """A plain-text copy of a ticket, kept with the session as an artifact."""
-    return "\n".join(f"{k}: {v}" for k, v in ticket.items())
-
-
 # [start:route-request]
 ROUTES = {"refund", "technical", "general"}
 
@@ -73,12 +68,7 @@ async def log_ticket(ctx: Context, node_input: str | None, request_text: str) ->
         taken=open_tickets,  # never reuse an ID this customer already holds
     )
     open_tickets.append(ticket["ticket_id"])
-    # [start:save-ticket]
-    await ctx.save_artifact(
-        f"{ticket['ticket_id']}.txt",
-        types.Part.from_bytes(data=ticket_text(ticket).encode(), mime_type="text/plain"),
-    )
-    # [end:save-ticket]
+    await save_ticket_copy(ctx, ticket)  # Khushi's copy, kept with the conversation
     await file_in_memory(ctx)  # so that later conversations can find this one
     return Event(
         state={

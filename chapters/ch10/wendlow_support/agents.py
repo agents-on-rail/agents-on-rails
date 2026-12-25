@@ -4,7 +4,7 @@ from typing import Literal, get_args
 
 from google.adk import Agent
 from google.adk.code_executors import BuiltInCodeExecutor
-from google.adk.tools import load_artifacts, load_memory, preload_memory
+from google.adk.tools import load_memory, preload_memory
 from google.adk.tools.agent_tool import AgentTool
 from pydantic import BaseModel, Field, field_validator
 
@@ -16,6 +16,7 @@ from .tools import (
     quote_partial_return,
     search_faq,
 )
+from .uploads import load_uploads
 
 MODEL = "gemini-flash-latest"
 
@@ -109,7 +110,7 @@ the customer what it says; never claim a refund that was not issued.
         quote_partial_return,  # always exact: Wendlow Home's own rules, in code
         AgentTool(agent=calculator),  # if needed: any other sum the model must check
         issue_refund,
-        load_artifacts,
+        load_uploads,
     ],
     # [end:refund-tools]
     # [start:refund-callbacks]

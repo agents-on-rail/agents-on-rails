@@ -48,7 +48,9 @@ libraries that ADK installs, not from the book's code: a `DeprecationWarning` th
 
 - `wendlow_support/agent.py`
 - `wendlow_support/agents.py`
+- `wendlow_support/archive.py`
 - `wendlow_support/nodes.py`
 - `wendlow_support/tools.py`
+- `wendlow_support/uploads.py`
 
 To see every change line by line, new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch08 ch09`

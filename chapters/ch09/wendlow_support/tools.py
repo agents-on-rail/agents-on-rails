@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
+import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -9,8 +12,11 @@ from google.adk.tools.tool_context import ToolContext
 
 from services import faq, orders, payments
 
+from .archive import WAIT_SECONDS
 from .policy import REFUND_LIMIT
+from .uploads import photo_type
 
+log = logging.getLogger(__name__)
 POLICY_FILE = Path(__file__).parent.parent / "services" / "policy.md"
 
 
@@ -87,10 +93,64 @@ def get_refund_policy() -> dict:
     return {"status": "found", "policy": POLICY_FILE.read_text(encoding="utf-8")}
 
 
-# [start:photo-check]
-PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
-DAMAGE_WORDS = ("damage", "broke", "crack", "shatter", "smash", "chipped", "faulty", "defect")
+DAMAGE_WORDS = (
+    "damage", "broke", "crack", "shatter", "smash", "chipped", "faulty", "defect", "dent",
+    "scratch", "split", "torn", "leak", "in pieces", "stopped working", "doesn't work",
+)  # fmt: skip
+DAMAGE = rf"\b(?:{'|'.join(DAMAGE_WORDS)})\w*"
+NOT_DAMAGE = (  # "nothing is broken", "not damaged or scratched"
+    r"\b(?:no|not|never|nothing|without|\w+n't)(?: (?:is|was|are|been|arrived|any))* "
+    rf"{DAMAGE}(?: (?:or|nor) {DAMAGE})*"
+)
 
+
+def _mentions_damage(text: str) -> bool:
+    """True if the text says that something is damaged, and not that nothing is."""
+    text = text.lower().replace("\u2019", "'")  # a phone types a curly apostrophe
+    return bool(re.search(DAMAGE, re.sub(NOT_DAMAGE, "", text)))
+
+
+# [start:photo-rule]
+OUR_MISTAKES = (
+    "wrong item", "wrong color", "wrong colour", "missing", "never arrived",
+)  # fmt: skip
+CHANGE_OF_MIND = (
+    "mind", "unwanted", "no longer", "not want", "n't want", "not need", "n't need",
+)  # fmt: skip
+
+
+def _reports_damage(reason: str, tool_context: ToolContext) -> bool:
+    """True if the reason, or anything the customer wrote, mentions damage."""
+    said = [reason]
+    for event in tool_context.session.events:
+        if event.author == "user" and event.content:
+            said += [part.text for part in event.content.parts or [] if part.text]
+    said = [text for text in said if not text.startswith("[Uploaded ")]
+    return any(_mentions_damage(text) for text in said)
+
+
+def _needs_photo(reason: str, tool_context: ToolContext) -> bool:
+    """True unless the reason never needs a photo, and nobody mentions damage."""
+    no_photo = OUR_MISTAKES + CHANGE_OF_MIND
+    if not any(words in reason.lower() for words in no_photo):
+        return True
+    return _reports_damage(reason, tool_context)
+
+
+# [end:photo-rule]
+
+
+NEEDS_PHOTO = {
+    "status": "needs_photo",
+    "message": (
+        "Damaged items need a photo, and none of the files here is one (JPEG, PNG, WebP or "
+        "HEIC). Tell the customer, ask for a photo, and don't call this again before it arrives."
+    ),
+}
+NO_STORAGE = {
+    "status": "error",
+    "message": "Not refunded: uploaded files can't be opened right now. Offer to pass it on.",
+}
 OVER_LIMIT = {
     "status": "error",
     "message": (
@@ -100,22 +160,26 @@ OVER_LIMIT = {
 }
 
 
-def _reports_damage(reason: str, tool_context: ToolContext) -> bool:
-    """True if the model's reason, or anything the customer wrote here, mentions damage."""
-    said = [reason]
-    for event in tool_context.session.events:
-        if event.author == "user" and event.content:
-            said += [part.text for part in event.content.parts or [] if part.text]
-    return any(word in text.lower() for text in said for word in DAMAGE_WORDS)
-
-
+# [start:photo-check]
 async def _has_photo(tool_context: ToolContext) -> bool:
     """True if any file the customer uploaded in this session is a photo."""
     for name in await tool_context.list_artifacts():
+        if name.startswith("user:"):
+            continue  # it belongs to all their sessions, not to this one
         part = await tool_context.load_artifact(name)
-        if part and part.inline_data and part.inline_data.mime_type in PHOTO_TYPES:
+        if part and part.inline_data and photo_type(part.inline_data.data):
             return True
     return False
+
+
+async def _photo_problem(tool_context: ToolContext) -> dict | None:
+    """What to tell the model if there is no photo, or None if there is one."""
+    try:
+        found = await asyncio.wait_for(_has_photo(tool_context), WAIT_SECONDS)
+    except Exception as problem:  # the storage is down: no photo, no refund
+        log.warning("files can't be read: %r", problem)
+        return dict(NO_STORAGE)
+    return None if found else dict(NEEDS_PHOTO)
 
 
 # [end:photo-check]
@@ -132,7 +196,8 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
     Args:
         order_id: The order number, for example "WH-12345".
         amount: The amount in US dollars, as a string such as "59.99".
-        reason: A short reason, for example "damaged on arrival".
+        reason: A short reason: "damaged on arrival", "wrong item",
+            "missing item" or "change of mind".
 
     Returns:
         A dict with "status" ("refunded", "needs_photo" or "error") and details.
@@ -140,11 +205,9 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
     order = orders.get_order_for(tool_context.user_id, order_id)
     if order is None:
         return {"status": "error", "message": f"No order {order_id} on this customer's account."}
-    if _reports_damage(reason, tool_context) and not await _has_photo(tool_context):
-        return {
-            "status": "needs_photo",
-            "message": "Damaged items need a photo. Ask the customer to upload one.",
-        }
+    if _needs_photo(reason, tool_context):
+        if problem := await _photo_problem(tool_context):
+            return problem
     # From here to the payment nothing waits, so no other refund can come in between.
     try:
         value = Decimal(amount).quantize(Decimal("0.01"))

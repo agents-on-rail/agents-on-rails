@@ -10,6 +10,8 @@ from google.adk.models.base_llm import BaseLlm
 from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 
+JPEG = b"\xff\xd8\xff" + b"x" * 2000  # starts the way a real JPEG does
+
 
 class ScriptedLlm(BaseLlm):
     model: str = "scripted"

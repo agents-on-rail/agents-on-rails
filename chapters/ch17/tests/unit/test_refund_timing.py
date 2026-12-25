@@ -7,6 +7,7 @@ import pytest
 from google.genai import types
 
 from services import payments
+from tests.fakes import JPEG
 from wendlow_support.callbacks import refund_limit_guard
 from wendlow_support.tools import issue_refund
 
@@ -25,7 +26,7 @@ class SlowCtx(SimpleNamespace):
 
     async def load_artifact(self, name):
         await asyncio.sleep(0.01)
-        return types.Part.from_bytes(data=b"photo", mime_type="image/jpeg")
+        return types.Part.from_bytes(data=JPEG, mime_type="image/jpeg")
 
 
 async def guarded(args, ctx):

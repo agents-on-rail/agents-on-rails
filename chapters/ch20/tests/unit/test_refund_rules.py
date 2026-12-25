@@ -6,10 +6,11 @@ import pytest
 from google.genai import types
 
 from services import orders, payments
+from tests.fakes import JPEG
 from wendlow_support.callbacks import refund_limit_guard
 from wendlow_support.tools import issue_refund, refund_partial_return
 
-PHOTO = types.Part.from_bytes(data=b"\xff\xd8 photo", mime_type="image/jpeg")
+PHOTO = types.Part.from_bytes(data=JPEG, mime_type="image/jpeg")
 MUG = {"order_id": "WH-10399", "sku": "PEBBLE-MUG", "quantity": 1, "damaged": False}
 
 

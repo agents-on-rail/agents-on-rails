@@ -1,33 +1,35 @@
-"""Chapter 9 exercise: list the customer's files, and ignore photos too small to show anything."""
+"""Chapter 9 exercise: list the customer's photos, and ignore those too small to show anything."""
 
 from google.adk.tools.tool_context import ToolContext
 
-from wendlow_support.tools import PHOTO_TYPES
+from wendlow_support.uploads import photo_type
 
 MIN_PHOTO_BYTES = 1024
 
 
-async def list_my_files(tool_context: ToolContext) -> dict:
-    """List the files the customer has uploaded in this conversation.
+async def list_my_photos(tool_context: ToolContext) -> dict:
+    """List the photos the customer has uploaded in this conversation.
 
-    Use this when the customer asks which photos or documents you have received.
+    Use this when the customer asks which photos you have received.
 
     Returns:
-        A dict with "status" and "files": a list of {"name", "type"}.
+        A dict with "status" ("found" or "none") and "photos", a list of file names.
     """
-    files = []
+    photos = []
     for name in await tool_context.list_artifacts():
         part = await tool_context.load_artifact(name)
-        if part and part.inline_data:
-            files.append({"name": name, "type": part.inline_data.mime_type})
-    return {"status": "found" if files else "none", "files": files}
+        if part and part.inline_data and photo_type(part.inline_data.data):
+            photos.append(name)
+    return {"status": "found" if photos else "none", "photos": photos}
 
 
 async def has_usable_photo(tool_context: ToolContext) -> bool:
-    """Like _has_photo, but a photo must be at least 1 KB."""
+    """Like _has_photo in wendlow_support/tools.py, but a photo must be at least 1 KB."""
     for name in await tool_context.list_artifacts():
+        if name.startswith("user:"):
+            continue
         part = await tool_context.load_artifact(name)
-        data = part.inline_data if part else None
-        if data and data.mime_type in PHOTO_TYPES and len(data.data or b"") >= MIN_PHOTO_BYTES:
+        data = part.inline_data.data if part and part.inline_data else None
+        if photo_type(data) and len(data) >= MIN_PHOTO_BYTES:
             return True
     return False

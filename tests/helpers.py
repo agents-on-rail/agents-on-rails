@@ -54,3 +54,19 @@ async def run_app(app, parts, user_id: str = "olivia", **services):
     ]
     session = await sessions.get_session(app_name=app.name, user_id=user_id, session_id=session.id)
     return events, session
+
+
+async def run_chat(node, *messages, user_id: str = "olivia", **services):
+    """Send several messages in one session; return (events of each turn, final session)."""
+    sessions = InMemorySessionService()
+    runner = Runner(app_name="wendlow_support", agent=node, session_service=sessions, **services)
+    session = await sessions.create_session(app_name="wendlow_support", user_id=user_id)
+    turns = []
+    for message in messages:
+        content = user_message(message) if isinstance(message, str) else message
+        run = runner.run_async(user_id=user_id, session_id=session.id, new_message=content)
+        turns.append([e async for e in run])
+    session = await sessions.get_session(
+        app_name="wendlow_support", user_id=user_id, session_id=session.id
+    )
+    return turns, session

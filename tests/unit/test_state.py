@@ -39,7 +39,7 @@ async def test_user_state_survives_into_a_new_session(tmp_path):
 @pytest.mark.asyncio
 async def test_someone_elses_order_is_not_recorded():
     _, session = await run_once(scripted_bot(1), "About order WH-10452", user_id="olivia")
-    assert "order_id" not in session.state  # WH-10452 is Sofía's
+    assert session.state["order_id"] is None  # WH-10452 is Sofía's
 
 
 @pytest.mark.asyncio

@@ -29,6 +29,7 @@ account_agent = Agent(
     name="account_agent",
     model=standard_model,
     description="Handles address changes and account deletion requests.",
+    include_contents="default",  # the whole conversation, not only this step's input
     instruction=VOICE + "\nYour job: account requests. Explain the steps from the FAQ.\n",
     tools=[search_faq],
 )
@@ -36,9 +37,9 @@ account_agent = Agent(
 ROUTES = {"refund", "technical", "account", "general"}
 
 
-def route_request(node_input: dict, request_text: str) -> Event:
+def route_request(node_input: dict) -> Event:
     category = node_input.get("category") if isinstance(node_input, dict) else None
-    return Event(route=category if category in ROUTES else "general", output=request_text)
+    return Event(route=category if category in ROUTES else "general")
 
 
 def build(account_in_map: bool = True) -> Workflow:

@@ -9,6 +9,7 @@ support_agent = Agent(
     name="support_agent",
     model="gemini-flash-latest",
     description="Answers Wendlow Home customers' questions about orders, returns and refunds.",
+    include_contents="default",  # the whole conversation, not only this step's input
     instruction="""
 You are the customer-support assistant for Wendlow Home, an online shop
 that sells furniture, kitchenware, small appliances and home decor.

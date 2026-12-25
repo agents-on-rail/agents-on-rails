@@ -23,22 +23,25 @@ def message_text(node_input) -> str:
 def identify_customer(node_input: types.Content) -> Event:
     """Always: find the order the customer mentions, before any agent sees the message."""
     text = message_text(node_input)
+    state = {"request_text": text}
     found = ORDER_ID.search(text)
-    order = orders.get_order(found.group(0)) if found else None
-    state = {"order_id": order["order_id"], "customer_name": order["customer"]} if order else {}
-    return Event(output=text, state=state)
+    if found:  # a number with no order behind it clears the notes from earlier messages
+        order = orders.get_order(found.group(0)) or {}
+        state |= {"order_id": order.get("order_id"), "customer_name": order.get("customer")}
+    return Event(state=state)
 
 
 # [end:identify-customer]
 
 
 # [start:log-ticket]
-def log_ticket(ctx: Context, node_input: str) -> Event:
-    """Always: record the conversation as a ticket, whatever the agent did."""
+def log_ticket(ctx: Context, node_input: str | None, request_text: str) -> Event:
+    """Always: record the message and reply as a ticket, whatever the agent did."""
     ticket = tickets.create_ticket(
         customer=ctx.state.get("customer_name"),
         order_id=ctx.state.get("order_id"),
-        summary=message_text(node_input),
+        request=request_text,  # what the customer wrote
+        summary=message_text(node_input),  # the reply; empty if it was blocked
     )
     return Event(state={"last_ticket": ticket["ticket_id"]})
 

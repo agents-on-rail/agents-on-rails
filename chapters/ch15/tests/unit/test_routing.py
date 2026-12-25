@@ -54,8 +54,8 @@ async def test_each_category_reaches_one_agent(category, agent):
 
 
 def test_unexpected_category_goes_to_general():
-    assert route_request({"category": "lottery"}, "hi").actions.route == "general"
-    assert route_request("not a dict", "hi").actions.route == "general"
+    assert route_request({"category": "lottery"}).actions.route == "general"
+    assert route_request("not a dict").actions.route == "general"
 
 
 @pytest.mark.asyncio

@@ -17,7 +17,8 @@ class Ctx(SimpleNamespace):
     """The parts of ToolContext the refund tools use. A new run has a new invocation_id."""
 
     def __init__(self, user_id, run="e-1", photo=False):
-        super().__init__(user_id=user_id, invocation_id=run, state={}, photo=photo)
+        session = SimpleNamespace(events=[])
+        super().__init__(user_id=user_id, invocation_id=run, state={}, session=session, photo=photo)
 
     async def list_artifacts(self):
         return ["photo.jpg"] if self.photo else []

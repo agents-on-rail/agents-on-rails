@@ -9,6 +9,8 @@ from google.adk.tools.tool_context import ToolContext
 
 from services import customers, faq, orders, payments
 
+from .policy import REFUND_LIMIT
+
 POLICY_FILE = Path(__file__).parent.parent / "services" / "policy.md"
 
 
@@ -85,7 +87,24 @@ def get_refund_policy() -> dict:
 
 # [start:photo-check]
 PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
-DAMAGE_WORDS = ("damage", "broken", "crack", "faulty", "defect")
+DAMAGE_WORDS = ("damage", "broke", "crack", "shatter", "smash", "chipped", "faulty", "defect")
+
+OVER_LIMIT = {
+    "status": "error",
+    "message": (
+        "Not refunded: another refund on this order was paid at the same moment, and together "
+        "they are above the limit. Call the tool again for this refund, on its own."
+    ),
+}
+
+
+def _reports_damage(reason: str, tool_context: ToolContext) -> bool:
+    """True if the model's reason, or anything the customer wrote here, mentions damage."""
+    said = [reason]
+    for event in tool_context.session.events:
+        if event.author == "user" and event.content:
+            said += [part.text for part in event.content.parts or [] if part.text]
+    return any(word in text.lower() for text in said for word in DAMAGE_WORDS)
 
 
 async def _has_photo(tool_context: ToolContext) -> bool:
@@ -120,6 +139,12 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
     account = customers.get_account(tool_context.user_id)
     if order is None or account is None or order["customer"] != account["name"]:
         return {"status": "error", "message": f"No order {order_id} on this customer's account."}
+    if _reports_damage(reason, tool_context) and not await _has_photo(tool_context):
+        return {
+            "status": "needs_photo",
+            "message": "Damaged items need a photo. Ask the customer to upload one.",
+        }
+    # From here to the payment nothing waits, so no other refund can come in between.
     try:
         value = Decimal(amount).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
@@ -128,17 +153,15 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
     request_id = f"{tool_context.invocation_id}:{order['order_id']}:{value}"
     if earlier := payments.find_refund(request_id):
         return {"status": "refunded", **payments.receipt(earlier)}
-    left = orders.order_total(order) - payments.refunded_so_far(order["order_id"])
+    so_far = payments.refunded_so_far(order["order_id"])
+    left = orders.order_total(order) - so_far
     if not value.is_finite() or not 0 < value <= left:  # "NaN" is a Decimal too
         return {
             "status": "error",
             "message": f"The amount must be above $0 and at most ${left}, what is left to refund.",
         }
-    if any(w in reason.lower() for w in DAMAGE_WORDS) and not await _has_photo(tool_context):
-        return {
-            "status": "needs_photo",
-            "message": "Damaged items need a photo. Ask the customer to upload one.",
-        }
+    if so_far + value > REFUND_LIMIT:  # the guard ran before the wait for the photo: look again
+        return dict(OVER_LIMIT)
     refund = payments.send_refund(order["order_id"], value, reason, request_id)
     return {"status": "refunded", **payments.receipt(refund)}
 

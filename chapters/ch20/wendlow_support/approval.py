@@ -86,7 +86,8 @@ async def settle_refund(ctx: Context, node_input: Any):
         )
         return
     tool = REFUND_TOOLS[pending["tool"]]
-    result = await tool(**pending["args"], tool_context=ctx)  # all the tool's own checks run
+    ctx.state["temp:approved_by"] = decision.supervisor  # lifts the limit, for this run only
+    result = await tool(**pending["args"], tool_context=ctx)  # all the tool's other checks run
     if result.get("status") != "refunded":
         text = "Your refund was approved, but could not be issued yet: " + result.get("message", "")
     else:

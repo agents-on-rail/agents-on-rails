@@ -50,6 +50,16 @@ def refund_limit_guard(tool: BaseTool, args: dict, tool_context: ToolContext) ->
     amount = refund_amount(tool.name, args, tool_context)
     earlier = payments.refunded_so_far(str(args.get("order_id")))  # small refunds add up
     if amount is None or earlier + amount > REFUND_LIMIT:  # fail closed
+        stopped = [args.get("order_id"), str(amount)]
+        if tool_context.state.get("temp:stopped_refund", stopped) != stopped:  # Chapter 14
+            return {
+                "status": "blocked",
+                "message": (
+                    "Another refund from this message is already going to a supervisor. This one "
+                    "was NOT passed on: ask the customer to send it in a separate message."
+                ),
+            }
+        tool_context.state["temp:stopped_refund"] = stopped
         so_far = {"already_refunded": str(earlier)} if earlier else {}
         tool_context.state["pending_refund"] = {
             "tool": tool.name,

@@ -56,7 +56,8 @@ async def test_return_window_is_enforced_in_code(monkeypatch, days, status):
     from wendlow_support.tools import issue_refund
 
     monkeypatch.setitem(orders.ORDERS["WH-10388"], "delivered_days_ago", days)
-    ctx = SimpleNamespace(user_id="ethan", invocation_id="e-1")
+    session = SimpleNamespace(events=[])
+    ctx = SimpleNamespace(user_id="ethan", invocation_id="e-1", state={}, session=session)
     result = await issue_refund("WH-10388", "10.00", "wrong item sent", ctx)
     assert result["status"] == status
 

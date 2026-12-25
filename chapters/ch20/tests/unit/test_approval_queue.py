@@ -44,3 +44,15 @@ async def test_each_decision_settles_the_refund_it_was_shown(monkeypatch):
     assert "$800.00 is approved" in (await client.decide(runner, first, YES))[0]
     assert "$2299.00 is approved" in (await client.decide(runner, second, YES))[0]
     assert [r["order_id"] for r in payments.REFUNDS] == ["WH-20000", "WH-10452"]
+
+
+@pytest.mark.asyncio
+async def test_a_second_refund_stopped_in_one_message_is_not_lost_silently(monkeypatch):
+    desk = {"sku": "DESK", "name": "Desk", "qty": 1, "price": "800.00"}
+    monkeypatch.setitem(orders.ORDERS, "WH-20000", {**orders.ORDERS["WH-10452"], "items": [desk]})
+    model = [("issue_refund", DESK), ("issue_refund", SOFA), "One passed on; send the other."]
+    runner, _ = await chat([*model, ("issue_refund", SOFA), "Passed on."], ["Both", "The sofa"])
+    assert ["$800.00" in client.APPROVALS[0]["message"], len(client.APPROVALS)] == [True, 2]
+    for item in list(client.APPROVALS):
+        await client.decide(runner, item, YES)
+    assert [r["amount"] for r in payments.REFUNDS] == ["800.00", "2299.00"]

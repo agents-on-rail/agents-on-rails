@@ -48,7 +48,7 @@ def refund_limit_guard(tool: BaseTool, args: dict, tool_context: ToolContext) ->
 
 
 # [start:mask-cards]
-CARD = re.compile(r"\b(?:\d[ -]?){12,15}(\d{4})\b")
+CARD = re.compile(r"\b(?:\d[ -]?){9,15}(\d{4})\b")  # 13 to 19 digits, all card types
 
 
 def mask_card_numbers(callback_context: CallbackContext, llm_request: LlmRequest) -> None:

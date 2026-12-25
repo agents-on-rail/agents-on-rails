@@ -9,7 +9,7 @@ from google.adk.tools.tool_context import ToolContext
 
 from services import customers, faq, orders, payments
 
-from .policy import RESTOCKING_FEE_RATE, to_cents
+from .policy import REFUND_LIMIT, RESTOCKING_FEE_RATE, to_cents
 
 POLICY_FILE = Path(__file__).parent.parent / "services" / "policy.md"
 
@@ -87,11 +87,18 @@ def get_refund_policy() -> dict:
 
 # [start:photo-check]
 PHOTO_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic"}
-DAMAGE_WORDS = ("damage", "broken", "crack", "faulty", "defect")
+DAMAGE_WORDS = ("damage", "broke", "crack", "shatter", "smash", "chipped", "faulty", "defect")
 OUR_MISTAKES = ("wrong item", "wrong color", "wrong colour", "missing", "never arrived")
 NEEDS_PHOTO = {
     "status": "needs_photo",
     "message": "Damaged items need a photo. Ask the customer to upload one.",
+}
+OVER_LIMIT = {
+    "status": "error",
+    "message": (
+        "Not refunded: another refund on this order was paid at the same moment, and together "
+        "they are above the limit. Call the tool again for this refund, on its own."
+    ),
 }
 
 
@@ -106,6 +113,15 @@ def _order_problem(order_id: str, tool_context: ToolContext) -> dict | None:
 
 
 # [end:order-problem]
+
+
+def _reports_damage(reason: str, tool_context: ToolContext) -> bool:
+    """True if the model's reason, or anything the customer wrote here, mentions damage."""
+    said = [reason]
+    for event in tool_context.session.events:
+        if event.author == "user" and event.content:
+            said += [part.text for part in event.content.parts or [] if part.text]
+    return any(word in text.lower() for text in said for word in DAMAGE_WORDS)
 
 
 async def _has_photo(tool_context: ToolContext) -> bool:
@@ -139,10 +155,9 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
     """
     if problem := _order_problem(order_id, tool_context):
         return problem
-    damaged = any(w in reason.lower() for w in DAMAGE_WORDS)
-    if damaged and not await _has_photo(tool_context):
+    if _reports_damage(reason, tool_context) and not await _has_photo(tool_context):
         return dict(NEEDS_PHOTO)
-    if not damaged and not any(w in reason.lower() for w in OUR_MISTAKES):
+    if not any(w in reason.lower() for w in DAMAGE_WORDS + OUR_MISTAKES):
         return {
             "status": "error",
             "message": (
@@ -158,7 +173,10 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
 
 # [start:pay]
 def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, items="") -> dict:
-    """Every refund ends here: the checks on the order and the amount, then the payment."""
+    """Every refund ends here: the checks on the order and the amount, then the payment.
+
+    Nothing in it waits (no "await"), so no other refund can come between check and payment.
+    """
     if problem := _order_problem(order_id, tool_context):
         return problem
     order = orders.get_order(order_id)
@@ -170,12 +188,15 @@ def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, ite
     request_id = f"{tool_context.invocation_id}:{order['order_id']}:{items or value}"
     if earlier := payments.find_refund(request_id):
         return {"status": "refunded", **payments.receipt(earlier)}
-    left = orders.order_total(order) - payments.refunded_so_far(order["order_id"])
+    so_far = payments.refunded_so_far(order["order_id"])
+    left = orders.order_total(order) - so_far
     if not value.is_finite() or not 0 < value <= left:  # "NaN" is a Decimal too
         return {
             "status": "error",
             "message": f"The amount must be above $0 and at most ${left}, what is left to refund.",
         }
+    if so_far + value > REFUND_LIMIT and not tool_context.state.get("temp:approved_by"):
+        return dict(OVER_LIMIT)  # the guard ran before any wait for a photo: look again
     refund = payments.send_refund(order["order_id"], value, reason, request_id)
     return {"status": "refunded", **payments.receipt(refund)}
 

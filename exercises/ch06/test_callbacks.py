@@ -9,7 +9,10 @@ from wendlow_support.agents import refund_agent
 
 def agent(order_id, amount):
     model = ScriptedLlm(
-        replies=[("issue_refund", {"order_id": order_id, "amount": amount, "reason": "x"}), "ok"]
+        replies=[
+            ("issue_refund", {"order_id": order_id, "amount": amount, "reason": "wrong item"}),
+            "ok",
+        ]
     )
     return refund_agent.model_copy(
         update={

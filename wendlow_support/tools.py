@@ -5,6 +5,8 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from google.adk.tools.tool_context import ToolContext
+
 from services import faq, orders, payments
 
 POLICY_FILE = Path(__file__).parent.parent / "services" / "policy.md"
@@ -81,7 +83,7 @@ def get_refund_policy() -> dict:
 
 
 # [start:issue-refund]
-def issue_refund(order_id: str, amount: str, reason: str) -> dict:
+def issue_refund(order_id: str, amount: str, reason: str, tool_context: ToolContext) -> dict:
     """Issue a refund to the customer's original payment method.
 
     Use this only after you have looked up the order and checked the refund
@@ -102,10 +104,18 @@ def issue_refund(order_id: str, amount: str, reason: str) -> dict:
         value = Decimal(amount).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         return {"status": "error", "message": f"'{amount}' is not an amount."}
-    if value <= 0 or value > orders.order_total(order):
-        return {"status": "error", "message": "The amount must be between 0 and what was paid."}
-    refund = payments.send_refund(order["order_id"], value, reason)
-    return {"status": "refunded", **refund}
+    # The same request in the same run is one refund, however often the tool runs.
+    request_id = f"{tool_context.invocation_id}:{order['order_id']}:{value}"
+    if earlier := payments.find_refund(request_id):
+        return {"status": "refunded", **payments.receipt(earlier)}
+    left = orders.order_total(order) - payments.refunded_so_far(order["order_id"])
+    if not value.is_finite() or not 0 < value <= left:  # "NaN" is a Decimal too
+        return {
+            "status": "error",
+            "message": f"The amount must be above $0 and at most ${left}, what is left to refund.",
+        }
+    refund = payments.send_refund(order["order_id"], value, reason, request_id)
+    return {"status": "refunded", **payments.receipt(refund)}
 
 
 # [end:issue-refund]

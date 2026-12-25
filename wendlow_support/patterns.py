@@ -10,12 +10,12 @@ from services import faq, orders
 
 
 # [start:fan-out]
-def check_order(node_input: str) -> dict:
+async def check_order(node_input: str) -> dict:
     found = orders.get_order("WH-10388")
     return {"order_status": found["status"] if found else "unknown"}
 
 
-def check_known_issues(node_input: str) -> dict:
+async def check_known_issues(node_input: str) -> dict:
     return {"known_issue": bool(faq.search("app will not pair kettle"))}
 
 
@@ -41,20 +41,23 @@ parallel_checks = Workflow(
 # [start:dynamic]
 @node
 def try_step(node_input: int) -> int:
-    """One troubleshooting step; here it simply 'succeeds' on the third attempt."""
+    """One troubleshooting step. In this example, it only counts."""
     return node_input + 1
 
 
 @node(rerun_on_resume=True)
 async def troubleshoot(ctx: Context, node_input) -> Event:
-    """A loop in ordinary Python: try steps until one works, at most five times."""
+    """A loop in ordinary Python: at most five steps."""
     attempt = 0
     while attempt < 5:
         attempt = await ctx.run_node(try_step, node_input=attempt)
-        if attempt >= 3:
+        if attempt >= 3:  # in this example, the third step works
             break
     return Event(output={"attempts": attempt})
 
 
-dynamic_troubleshooter = Workflow(name="dynamic_troubleshooter", edges=[("START", troubleshoot)])
+dynamic_troubleshooter = Workflow(
+    name="dynamic_troubleshooter",
+    edges=[("START", troubleshoot)],  # one step
+)
 # [end:dynamic]

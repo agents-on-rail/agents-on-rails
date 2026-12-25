@@ -1,6 +1,6 @@
 [
-  {"q": "How long does a refund take?", "a": "Once a refund is approved, the money reaches the original payment method within 7 working days."},
-  {"q": "What is your returns window?", "a": "You can return most items within 30 days of delivery."},
+  {"q": "How long does a refund take?", "a": "Once a refund is approved, the money reaches the original payment method within 7 business days."},
+  {"q": "What is your returns window?", "a": "You can return items within 30 days of delivery."},
   {"q": "My item arrived damaged. What should I do?", "a": "Send us the order number and a photo of the damage. Damaged items are refunded in full, with no restocking fee."},
   {"q": "Can I return something I simply don't want?", "a": "Yes, within 30 days of delivery. A 5% restocking fee applies to change-of-mind returns."},
   {"q": "Do you charge for delivery?", "a": "No. Delivery is free on every order."},

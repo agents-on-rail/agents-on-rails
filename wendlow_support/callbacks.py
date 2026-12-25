@@ -27,11 +27,11 @@ def refund_amount(tool_name: str, args: dict, tool_context: ToolContext) -> Deci
             quote = quote_partial_return(
                 args.get("order_id"),
                 args.get("sku"),
-                int(args.get("quantity")),
+                args.get("quantity"),
                 bool(args.get("damaged")),
                 tool_context,
             )
-            # No quote (say, the wrong item): the tool will refuse too, and pay nothing.
+            # No quote (say, the wrong item, or a quantity of "lots"): the tool refuses too.
             return Decimal(quote["refund"]) if quote["status"] == "quoted" else Decimal(0)
         amount = Decimal(str(args.get("amount")))
         return amount if amount.is_finite() else None  # "NaN" and "Infinity" are Decimals too
@@ -72,7 +72,7 @@ def refund_limit_guard(tool: BaseTool, args: dict, tool_context: ToolContext) ->
 
 
 # [start:mask-cards]
-CARD = re.compile(r"\b(?:\d[ -]?){9,15}(\d{4})\b")  # 13 to 19 digits, all card types
+CARD = re.compile(r"(?<!\d)(?:\d[\s–-]{0,3}){9,15}(\d{4})(?!\d)")  # 13 to 19 digits, all card types
 
 
 def mask_card_numbers(callback_context: CallbackContext, llm_request: LlmRequest) -> None:
@@ -93,7 +93,7 @@ def count_model_calls(
 ) -> LlmResponse | None:
     """After every model call: count calls in this session, for cost tracking."""
     state = callback_context.state
-    state["model_calls"] = state.get("model_calls", 0) + 1
+    state["model_calls"] = (state.get("model_calls") or 0) + 1  # None after an undo
     return None  # keep the model's response as it is
 
 

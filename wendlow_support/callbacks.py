@@ -55,7 +55,7 @@ def refund_limit_guard(tool: BaseTool, args: dict, tool_context: ToolContext) ->
             "tool": tool.name,
             "args": dict(args),
             "order_id": args.get("order_id"),
-            "amount": str(amount if amount is not None else args.get("amount")),
+            "amount": str(args.get("amount")) if amount is None else f"{amount:.2f}",
             **so_far,
         }
         return {

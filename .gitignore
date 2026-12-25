@@ -1,5 +1,5 @@
-# Secrets: never commit these
-.env
+# Secrets: never commit these. The star covers copies that editors make, such as .env.save
+.env*
 *.env
 !.env.example
 

@@ -134,7 +134,7 @@ async def test_amounts_above_the_limit_are_blocked_however_large(amount):
 
 
 def test_exactly_the_limit_passes_the_guard():
-    context = SimpleNamespace(state={})
+    context = SimpleNamespace(state={}, user_id="sofia")
     args = {"order_id": "WH-10452", "amount": "500.00"}
     assert refund_limit_guard(SimpleNamespace(name="issue_refund"), args, context) is None
 

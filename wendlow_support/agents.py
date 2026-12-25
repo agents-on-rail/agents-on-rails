@@ -3,11 +3,12 @@
 from typing import Literal, get_args
 
 from google.adk import Agent
-from google.adk.tools import load_artifacts, load_memory, preload_memory
+from google.adk.tools import load_memory, preload_memory
 from pydantic import BaseModel, Field, field_validator
 
 from .callbacks import count_model_calls, mask_card_numbers, memory_unavailable, refund_limit_guard
 from .tools import get_refund_policy, issue_refund, lookup_order, search_faq
+from .uploads import load_uploads
 
 MODEL = "gemini-flash-latest"
 
@@ -84,7 +85,7 @@ customer the refund ID. If issue_refund does not return "refunded", tell
 the customer what it says; never claim a refund that was not issued.
 """,
     # [start:refund-callbacks]
-    tools=[lookup_order, get_refund_policy, issue_refund, load_artifacts],
+    tools=[lookup_order, get_refund_policy, issue_refund, load_uploads],
     before_tool_callback=refund_limit_guard,
     before_model_callback=mask_card_numbers,
     after_model_callback=count_model_calls,

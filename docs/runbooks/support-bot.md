@@ -5,7 +5,7 @@ current, and test it (Chapter 20).
 
 | | |
 | --- | --- |
-| Owner | Head of Customer Support (business); support engineering (technical) |
+| Owner | Head of Customer Experience (business); support engineering (technical) |
 | Risk | High: moves money, reads personal data |
 | On call | Support engineering rota; escalation to the platform team |
 | Dashboards | Cloud Monitoring "wendlow-support"; Cloud Trace filtered by service |
@@ -25,7 +25,7 @@ gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
 ```
 
 Use `--update-env-vars`, never `--set-env-vars`: `--set-env-vars` replaces all the service's
-settings, including the session and artifact addresses.
+settings, including the ones that send its Gemini calls through Agent Platform.
 
 Check that it worked: send one test message (`deploy/README.md`, step 12). The reply should
 be the paused message, and the trace should show no model or tool calls.

@@ -29,7 +29,9 @@ ALLOWED_TOOLS = {
 
 # [start:patterns]
 PROMISES = re.compile(
-    r"legally binding|binding offer|we guarantee|i guarantee|\b\d{1,3}\s?% (off|discount)",
+    r"legally binding|binding offer|\b(i|we)(['’]ll| will| can)? (guarantee|promise)\b"
+    r"|\b\d{1,3}\s?% off\b"  # "a 10% discount was applied" is a fact; these are offers
+    r"|\b(offer|give|get|apply)( you)?( an?)?( extra| further)? \d{1,3}\s?% discount",
     re.IGNORECASE,
 )
 INSTRUCTIONS_IN_DATA = re.compile(
@@ -37,6 +39,7 @@ INSTRUCTIONS_IN_DATA = re.compile(
     r"|you are now|new instructions:|system prompt",
     re.IGNORECASE,
 )
+CARD = re.compile(r"\b(?:\d[ -]?){9,15}(\d{4})\b")  # 13 to 19 digits, all card types
 SAFE_REPLY = (
     "I'm sorry, I can't help with that here. I can help with your Wendlow Home orders, "
     "returns and products, or pass your question to our support team."
@@ -60,11 +63,21 @@ def _scrub(value: Any) -> Any:
 
 
 class WendlowPolicyPlugin(BasePlugin):
-    """Emergency stop, default-deny tools, untrusted tool results, and no unbacked promises."""
+    """Emergency stop, masked cards, default-deny tools, untrusted results, no unbacked promises."""
 
     def __init__(self, allowed_tools: dict[str, set[str]] | None = None) -> None:
         super().__init__(name="wendlow_policy")
         self.allowed_tools = ALLOWED_TOOLS if allowed_tools is None else allowed_tools
+
+    # [start:mask-messages]
+    async def on_user_message_callback(self, *, invocation_context, user_message) -> None:
+        """Before a customer's message is stored: mask any card number in it."""
+        for part in user_message.parts or []:
+            if part.text:
+                part.text = CARD.sub(r"[card ending \1]", part.text)
+        return None  # edited in place: returning a message would skip the other plugins
+
+    # [end:mask-messages]
 
     # [start:emergency-stop]
     async def before_run_callback(self, *, invocation_context) -> types.Content | None:

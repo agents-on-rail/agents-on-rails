@@ -64,7 +64,7 @@ def model_armor() -> list:
 app = build_app(
     AgentRecord(
         name="wendlow_support",
-        owner="Head of Customer Support",
+        owner="Head of Customer Experience",
         purpose="Answers customers' questions and handles returns and refunds.",
         risk="high",  # it moves money
         data=("orders", "customer names", "uploaded photos", "conversations"),

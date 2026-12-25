@@ -61,6 +61,7 @@ async def test_card_numbers_never_reach_the_model():
 
 def test_card_pattern_leaves_order_numbers_alone():
     assert CARD.sub("x", "order WH-10417") == "order WH-10417"
+    assert CARD.sub(r"[\1]", "3782 822463 10005") == "[0005]"  # American Express: 15 digits
 
 
 @pytest.mark.asyncio

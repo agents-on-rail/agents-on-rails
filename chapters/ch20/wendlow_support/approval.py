@@ -28,12 +28,18 @@ class Decision(BaseModel):
 
 
 # [start:ask-supervisor]
+def same_refund(a: dict, b: dict) -> bool:
+    return (a["order_id"], a["amount"]) == (b["order_id"], b["amount"])
+
+
 async def ask_supervisor(ctx: Context, node_input: Any):
-    """After the refund agent: if the guard stopped a refund, pause for a supervisor."""
+    """After the refund agent: if the guard stopped a refund, ask a supervisor, once."""
     pending = ctx.state.get("pending_refund")
-    if not pending:
-        yield Event(output=node_input)  # nothing to approve: carry on
+    waiting = ctx.state.get("refunds_waiting") or {}  # what each waiting run asked for
+    if not pending or any(same_refund(pending, w) for w in waiting.values()):
+        yield Event(output=node_input)  # nothing to approve, or already asked: carry on
         return
+    ctx.state["refunds_waiting"] = {**waiting, ctx.invocation_id: pending}
     yield RequestInput(
         message=f"Approve a refund of ${pending['amount']} on order {pending['order_id']}?",
         payload=pending,  # what was stopped, exactly as the guard recorded it
@@ -55,9 +61,10 @@ def reply(text: str, **state) -> Event:
 
 async def settle_refund(ctx: Context, node_input: Any):
     """Carry out the supervisor's decision; refuse anything that is not a valid one."""
-    pending = ctx.state.get("pending_refund")
+    waiting = dict(ctx.state.get("refunds_waiting") or {})
+    pending = waiting.pop(ctx.invocation_id, None)  # the refund this supervisor was shown
     if not pending:
-        yield Event(output=message_text(node_input))  # no approval was needed
+        yield Event(output=message_text(node_input))  # this run asked for no approval
         return
     try:
         decision = Decision.model_validate(node_input)
@@ -74,6 +81,7 @@ async def settle_refund(ctx: Context, node_input: Any):
             "Our team has reviewed your request and could not approve this refund. "
             "A colleague will email you with the reasons.",
             pending_refund=None,
+            refunds_waiting=waiting,
             last_refund_decision={**record, "outcome": "declined" if valid else "invalid"},
         )
         return
@@ -83,7 +91,12 @@ async def settle_refund(ctx: Context, node_input: Any):
         text = "Your refund was approved, but could not be issued yet: " + result.get("message", "")
     else:
         text = f"Good news: your refund of ${result['amount']} is approved ({result['refund_id']})."
-    yield reply(text, pending_refund=None, last_refund_decision={**record, "outcome": result})
+    yield reply(
+        text,
+        pending_refund=None,
+        refunds_waiting=waiting,
+        last_refund_decision={**record, "outcome": result},
+    )
 
 
 # [end:settle-refund]

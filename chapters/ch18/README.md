@@ -46,6 +46,8 @@ libraries that ADK installs, not from the book's code: a `DeprecationWarning` th
 
 ## What changed since `ch17`
 
+- `deploy/README.md`
+- `deploy/cloud_run.sh`
 - `wendlow_platform/__init__.py`
 - `wendlow_platform/factory.py`
 - `wendlow_platform/guardrails.py`

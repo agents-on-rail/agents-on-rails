@@ -17,5 +17,5 @@ def register_report() -> list[str]:
 
 def test_report_puts_the_riskiest_agent_first():
     report = register_report()
-    assert report[0].startswith("wendlow_support | Head of Customer Support | high")
+    assert report[0].startswith("wendlow_support | Head of Customer Experience | high")
     assert any(line.startswith("wendlow_stock") and "changes: nothing" in line for line in report)

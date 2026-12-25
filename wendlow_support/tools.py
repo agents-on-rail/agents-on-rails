@@ -172,7 +172,7 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
 
 
 # [start:pay]
-def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, items="") -> dict:
+def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, **item) -> dict:
     """Every refund ends here: the checks on the order and the amount, then the payment.
 
     Nothing in it waits (no "await"), so no other refund can come between check and payment.
@@ -185,9 +185,17 @@ def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, ite
     except (InvalidOperation, ValueError):
         return {"status": "error", "message": f"'{amount}' is not an amount."}
     # The same request in the same run is one refund, however often the tool runs.
-    request_id = f"{tool_context.invocation_id}:{order['order_id']}:{items or value}"
+    request_id = f"{tool_context.invocation_id}:{order['order_id']}:{item or value}"
     if earlier := payments.find_refund(request_id):
         return {"status": "refunded", **payments.receipt(earlier)}
+    if item:  # a partial return: nobody can return more than they bought
+        bought = next(i["qty"] for i in order["items"] if i["sku"] == item["sku"])
+        returned = payments.returned_so_far(order["order_id"], item["sku"])
+        if returned + item["quantity"] > bought:
+            return {
+                "status": "error",
+                "message": f"Already refunded: {returned} of the {bought} bought.",
+            }
     so_far = payments.refunded_so_far(order["order_id"])
     left = orders.order_total(order) - so_far
     if not value.is_finite() or not 0 < value <= left:  # "NaN" is a Decimal too
@@ -195,9 +203,11 @@ def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, ite
             "status": "error",
             "message": f"The amount must be above $0 and at most ${left}, what is left to refund.",
         }
-    if so_far + value > REFUND_LIMIT and not tool_context.state.get("temp:approved_by"):
+    # An approval (Chapter 14) raises the limit to the total the supervisor was shown, no further.
+    limit = max(REFUND_LIMIT, Decimal(tool_context.state.get("temp:approved_total") or 0))
+    if so_far + value > limit:
         return dict(OVER_LIMIT)  # the guard ran before any wait for a photo: look again
-    refund = payments.send_refund(order["order_id"], value, reason, request_id)
+    refund = payments.send_refund(order["order_id"], value, reason, request_id, **item)
     return {"status": "refunded", **payments.receipt(refund)}
 
 
@@ -226,7 +236,7 @@ def quote_partial_return(
         return problem
     order = orders.get_order(order_id)
     item = next((i for i in order["items"] if i["sku"] == sku), None)
-    if item is None or not 0 < quantity <= item["qty"]:
+    if item is None or type(quantity) is not int or not 0 < quantity <= item["qty"]:
         return {"status": "error", "message": "That item or quantity is not on the order."}
     discount = Decimal(order["order_discount_rate"])
     unit_paid = to_cents(Decimal(item["price"]) * (1 - discount))  # discount spread evenly
@@ -266,10 +276,11 @@ async def refund_partial_return(
     quote = quote_partial_return(order_id, sku, quantity, damaged, tool_context)
     if quote["status"] != "quoted":
         return quote
-    if damaged and not await _has_photo(tool_context):  # no fee, so it needs evidence
-        return dict(NEEDS_PHOTO)
-    items = f"{quantity} x {sku}"
-    result = _pay(order_id, quote["refund"], reason, tool_context, items)
+    if damaged or _reports_damage(reason, tool_context):  # the model's word, or the customer's
+        if not await _has_photo(tool_context):
+            return dict(NEEDS_PHOTO)
+    item = {"sku": sku, "quantity": quantity, "damaged": damaged}
+    result = _pay(order_id, quote["refund"], reason, tool_context, **item)
     return {**result, "quote": quote}
 
 

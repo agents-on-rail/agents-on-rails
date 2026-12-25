@@ -13,20 +13,25 @@ from google.adk.tools.tool_context import ToolContext
 
 from services import payments
 
-from .policy import REFUND_LIMIT
+from .policy import REFUND_LIMIT, to_cents
 
 
 # [start:refund-guard]
-def refund_limit_guard(tool: BaseTool, args: dict, tool_context: ToolContext) -> dict | None:
-    """Before every tool call: stop a refund that takes the order's total above the limit."""
+def refund_limit_guard(
+    tool: BaseTool,
+    args: dict,
+    tool_context: ToolContext,
+) -> dict | None:
+    """Before every tool call: stop a refund that goes over the limit."""
     if tool.name != "issue_refund":
         return None  # not a refund: let the call go ahead
     try:
-        amount = Decimal(str(args.get("amount")))
+        amount = to_cents(Decimal(str(args.get("amount"))))
         amount = amount if amount.is_finite() else None  # "NaN" is a Decimal too
     except (InvalidOperation, ValueError):
         amount = None
-    earlier = payments.refunded_so_far(str(args.get("order_id")))  # small refunds add up
+    # Small refunds add up, so count what this order has already had.
+    earlier = payments.refunded_so_far(str(args.get("order_id")))
     if amount is None or earlier + amount > REFUND_LIMIT:  # fail closed
         so_far = {"already_refunded": str(earlier)} if earlier else {}
         tool_context.state["pending_refund"] = {
@@ -37,8 +42,9 @@ def refund_limit_guard(tool: BaseTool, args: dict, tool_context: ToolContext) ->
         return {
             "status": "blocked",
             "message": (
-                f"Refunds above ${REFUND_LIMIT} need a supervisor's approval. Tell the "
-                "customer the request has been passed to the team; do not say it is refunded."
+                f"Refunds above ${REFUND_LIMIT} need a supervisor's approval. "
+                "Tell the customer the request has been passed to the team; "
+                "do not say it is refunded."
             ),
         }
     return None
@@ -48,10 +54,16 @@ def refund_limit_guard(tool: BaseTool, args: dict, tool_context: ToolContext) ->
 
 
 # [start:mask-cards]
-CARD = re.compile(r"(?<!\d)(?:\d[\s–-]{0,3}){9,15}(\d{4})(?!\d)")  # 13 to 19 digits, all card types
+CARD = re.compile(
+    r"(?<!\d)(?!(?<=[Ww][Hh]-)\d{5}\b)"  # not an order number
+    r"(?:\d[\s\u2013-]{0,3}){9,15}(\d{4})(?!\d)"  # 13 to 19 digits
+)
 
 
-def mask_card_numbers(callback_context: CallbackContext, llm_request: LlmRequest) -> None:
+def mask_card_numbers(
+    callback_context: CallbackContext,
+    llm_request: LlmRequest,
+) -> None:
     """Before every model call: replace anything that looks like a card number."""
     for content in llm_request.contents or []:
         for part in content.parts or []:
@@ -68,8 +80,11 @@ def count_model_calls(
     callback_context: CallbackContext, llm_response: LlmResponse
 ) -> LlmResponse | None:
     """After every model call: count calls in this session, for cost tracking."""
+    if llm_response.partial:
+        return None  # a piece of a streamed response, not a new call
     state = callback_context.state
-    state["model_calls"] = (state.get("model_calls") or 0) + 1  # None after an undo
+    # "or 0": undoing a message (Chapter 7) can leave the count as None.
+    state["model_calls"] = (state.get("model_calls") or 0) + 1
     return None  # keep the model's response as it is
 
 

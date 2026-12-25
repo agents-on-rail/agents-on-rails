@@ -60,6 +60,8 @@ Our last reply: {last_reply?}
 """,
     output_schema=RequestType,
     include_contents="none",
+    before_model_callback=mask_card_numbers,
+    after_model_callback=count_model_calls,
 )
 # [end:classifier]
 
@@ -95,6 +97,8 @@ Your job: problems with the Wendlow app and smart devices. Use the FAQ's
 troubleshooting steps, one step at a time, and check whether each one worked.
 """,
     tools=[search_faq, lookup_order],
+    before_model_callback=mask_card_numbers,
+    after_model_callback=count_model_calls,
 )
 
 general_agent = Agent(
@@ -104,5 +108,7 @@ general_agent = Agent(
     include_contents="default",  # the customer's messages, and its own replies
     instruction=VOICE + "\nYour job: general questions. Answer from the FAQ.\n",
     tools=[search_faq],
+    before_model_callback=mask_card_numbers,
+    after_model_callback=count_model_calls,
 )
 # [end:specialists]

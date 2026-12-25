@@ -12,7 +12,6 @@ from google.adk import Workflow
 from google.adk.apps import App
 from google.adk.apps.app import EventsCompactionConfig, ResumabilityConfig
 from google.adk.apps.llm_event_summarizer import LlmEventSummarizer
-from google.adk.plugins.save_files_as_artifacts_plugin import SaveFilesAsArtifactsPlugin
 from google.adk.workflow import DEFAULT_ROUTE
 
 from .agents import classifier, general_agent, refund_agent, technical_agent
@@ -20,6 +19,7 @@ from .approval import ask_supervisor, settle_refund
 from .guardrails import WendlowPolicyPlugin
 from .models import fast_model
 from .nodes import identify_customer, log_ticket, route_request
+from .uploads import SaveUploads
 
 # [start:workflow]
 root_agent = Workflow(
@@ -64,7 +64,7 @@ app = App(
     root_agent=root_agent,
     plugins=[
         WendlowPolicyPlugin(),  # Chapter 16: one policy for every agent in the App
-        SaveFilesAsArtifactsPlugin(),  # uploads become artifacts the tools can read
+        SaveUploads(),  # uploads become artifacts the tools can read
         *model_armor(),  # Chapter 16: Google Cloud's screening, when a template is configured
     ],
     # [start:app-settings]

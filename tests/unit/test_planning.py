@@ -10,6 +10,7 @@ from tests.fakes import ScriptedLlm
 from tests.helpers import run_once
 from wendlow_support.agents import refund_agent, returns_skills
 from wendlow_support.callbacks import refund_amount, refund_limit_guard
+from wendlow_support.tools import refund_partial_return
 
 PARTIAL = SimpleNamespace(name="refund_partial_return")
 ANANYA = SimpleNamespace(user_id="ananya", state={})
@@ -25,10 +26,13 @@ def test_guard_works_out_the_amount_for_a_partial_return():
     assert refund_limit_guard(PARTIAL, TWO_MUGS, ANANYA) is None
 
 
-def test_guard_fails_closed_when_the_quantity_is_nonsense():
-    ctx = SimpleNamespace(user_id="ananya", state={})
-    result = refund_limit_guard(PARTIAL, {**TWO_MUGS, "quantity": "lots"}, ctx)
-    assert result["status"] == "blocked" and "pending_refund" in ctx.state
+@pytest.mark.asyncio
+@pytest.mark.parametrize("quantity", ["lots", "2", 2.5, None, 0, 6])
+async def test_a_quantity_that_makes_no_sense_pays_nothing_and_asks_nobody(quantity):
+    args = {**TWO_MUGS, "quantity": quantity}
+    assert refund_limit_guard(PARTIAL, args, ANANYA) is None  # nothing for a supervisor to see
+    result = await refund_partial_return(**args, reason="changed mind", tool_context=ANANYA)
+    assert result["status"] == "error"
 
 
 def test_guard_blocks_a_large_partial_return():

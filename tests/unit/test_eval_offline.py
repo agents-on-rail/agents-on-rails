@@ -17,12 +17,16 @@ from google.adk.apps import App  # noqa: E402
 from google.adk.evaluation.agent_evaluator import AgentEvaluator  # noqa: E402
 from google.adk.workflow import DEFAULT_ROUTE  # noqa: E402
 
-from tests.unit.test_routing import scripted  # noqa: E402
+from tests.fakes import ScriptedLlm  # noqa: E402
 from wendlow_support import agents  # noqa: E402
 from wendlow_support.nodes import identify_customer, log_ticket, route_request  # noqa: E402
 
 EVALS = Path(__file__).parents[2] / "evals"
 TWO_MUGS = {"order_id": "WH-10399", "sku": "PEBBLE-MUG", "quantity": 2, "damaged": False}
+
+
+def scripted(agent, *replies):
+    return agent.model_copy(update={"model": ScriptedLlm(replies=list(replies))})
 
 
 def ananya_bot(final_reply: str) -> App:

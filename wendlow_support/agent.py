@@ -1,6 +1,6 @@
 """Wendlow Home's support bot.
 
-Chapter 4: a workflow. Every conversation follows the same route:
+Chapter 4: a workflow. Every message follows the same route:
 identify the customer, let the support agent answer, log a ticket.
 """
 

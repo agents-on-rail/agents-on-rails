@@ -1,9 +1,13 @@
+import pytest
+
 from exercises.ch03.delivery_area import check_delivery_area
 
 
-def test_known_country():
-    assert check_delivery_area("Spain")["status"] == "delivers"
+@pytest.mark.parametrize("country", ["Spain", " spain ", "U.S.A.", "the Netherlands", "England"])
+def test_known_country(country):
+    assert check_delivery_area(country)["status"] == "delivers"
 
 
-def test_misspelled_country_is_not_guessed():
-    assert check_delivery_area("Spian")["status"] == "unknown"
+@pytest.mark.parametrize("country", ["Spian", "Japan", "", None])
+def test_unknown_country_is_not_guessed(country):
+    assert check_delivery_area(country)["status"] == "unknown"

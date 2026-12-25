@@ -1,6 +1,6 @@
 """Customer accounts: who is behind each signed-in user ID (faked).
 
-In production the user ID comes from Wendlow Home's sign-in system (Chapter 13).
+In production the user ID comes from Wendlow Home's sign-in system, never from the web address.
 In ADK Web, act as a customer by setting ADK Web's user ID to theirs (olivia, ethan,
 sofia or ananya), for example by opening
 http://127.0.0.1:8000/dev-ui/?app=wendlow_support&userId=olivia

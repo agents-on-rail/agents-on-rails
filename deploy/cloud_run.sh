@@ -2,7 +2,7 @@
 # Chapter 17: deploy Wendlow Home's support bot to Cloud Run with the ADK command line.
 #
 # Run it from chapters/ch17 after the one-time setup in deploy/README.md, which creates
-# everything named below and sets these six variables.
+# everything named below and sets these six variables. WENDLOW_MEMORY_URI is optional (step 10).
 set -eu
 
 : "${GOOGLE_CLOUD_PROJECT:?set GOOGLE_CLOUD_PROJECT (deploy/README.md, step 2)}"
@@ -11,6 +11,11 @@ set -eu
 : "${WENDLOW_SQL_CONNECTION:?set WENDLOW_SQL_CONNECTION, the Cloud SQL connection name (step 8)}"
 : "${WENDLOW_SESSION_URI:?set WENDLOW_SESSION_URI, postgresql+asyncpg://... (step 10)}"
 : "${WENDLOW_ARTIFACT_URI:?set WENDLOW_ARTIFACT_URI, gs://... (step 10)}"
+
+# The session address ends up in the container image, so the password must not be in it.
+case "$WENDLOW_SESSION_URI" in
+  *://*:*@*) echo "take the password out of WENDLOW_SESSION_URI (step 10)" >&2; exit 1 ;;
+esac
 
 # [start:deploy]
 adk deploy cloud_run \
@@ -21,6 +26,7 @@ adk deploy cloud_run \
   --extra_packages=services \
   --session_service_uri="$WENDLOW_SESSION_URI" \
   --artifact_service_uri="$WENDLOW_ARTIFACT_URI" \
+  ${WENDLOW_MEMORY_URI:+--memory_service_uri="$WENDLOW_MEMORY_URI"} \
   --otel_to_cloud \
   --env GOOGLE_GENAI_USE_ENTERPRISE=True \
   --env GOOGLE_CLOUD_PROJECT="$GOOGLE_CLOUD_PROJECT" \
@@ -30,5 +36,6 @@ adk deploy cloud_run \
   -- --no-allow-unauthenticated \
      --service-account="wendlow-support@${GOOGLE_CLOUD_PROJECT}.iam.gserviceaccount.com" \
      --add-cloudsql-instances="$WENDLOW_SQL_CONNECTION" \
+     --update-secrets=PGPASSWORD=wendlow-db-password:latest \
      --min-instances=0 --max-instances=3
 # [end:deploy]

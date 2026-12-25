@@ -160,6 +160,7 @@ gcloud services enable \
   aiplatform.googleapis.com \
   sqladmin.googleapis.com \
   sql-component.googleapis.com \
+  secretmanager.googleapis.com \
   storage.googleapis.com \
   telemetry.googleapis.com \
   cloudtrace.googleapis.com \
@@ -176,6 +177,7 @@ What each one is for:
 | `compute`, `iam` | The account Cloud Build builds with (step 7), and the bot's own account (step 6) |
 | `aiplatform` | Gemini on Agent Platform |
 | `sqladmin`, `sql-component`, `storage` | The session database, connecting Cloud Run to it, and the artifacts bucket (steps 8 and 9) [5] |
+| `secretmanager` | Holding the database password (step 8) [9] |
 | `telemetry`, `cloudtrace`, `logging`, `monitoring` | Traces, metrics and logs from `--otel_to_cloud` [6] |
 | `cloudresourcemanager` | Looking up the project's number, so the bot's traces and logs are linked. Without it, each start logs `403 Cloud Resource Manager API has not been used` |
 
@@ -207,7 +209,8 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$S
 They let it call Gemini, connect to Cloud SQL [5], and write traces, metrics and logs [6].
 Each one prints `Updated IAM policy for project [...]`. If one says the service account
 doesn't exist, wait a minute, because a new account takes a moment to appear everywhere,
-and run that line again. Its fourth role, on the bucket only, comes in step 9.
+and run that line again. Its other two roles, on one secret and one bucket only,
+come in steps 8 and 9.
 
 ## 7. Let Cloud Build build the image
 
@@ -252,6 +255,16 @@ never typed on screen or stored in the repository. The last line prints the inst
 **connection name**, `your-project-id:europe-west2:wendlow-sessions`, which Cloud Run uses to
 reach the database [5].
 
+Now put the password in Secret Manager, and let the bot's account read that one secret [9]:
+
+```bash
+tr -d '\n' < ~/.wendlow-db-password | gcloud secrets create wendlow-db-password --data-file=- --replication-policy=user-managed --locations="$WENDLOW_REGION"
+gcloud secrets add-iam-policy-binding wendlow-db-password --member="serviceAccount:$SA_EMAIL" --role=roles/secretmanager.secretAccessor --format=none
+```
+
+*You should see* `Created version [1] of the secret [wendlow-db-password].` and then
+`Updated IAM policy for secret [wendlow-db-password].`
+
 ## 9. Create the artifacts bucket
 
 *Where:* the same window and folder. Uploaded photos and tickets live in a Cloud Storage
@@ -271,7 +284,7 @@ bucket name is taken, change `BUCKET` in step 2 and run both lines again.
 *Where:* the same window and folder. The script passes these to `adk deploy`:
 
 ```bash
-export WENDLOW_SESSION_URI="postgresql+asyncpg://wendlow:$(cat ~/.wendlow-db-password)@/wendlow?host=/cloudsql/$WENDLOW_SQL_CONNECTION"
+export WENDLOW_SESSION_URI="postgresql+asyncpg://wendlow@/wendlow?host=/cloudsql/$WENDLOW_SQL_CONNECTION"
 export WENDLOW_ARTIFACT_URI="gs://$BUCKET"
 ```
 
@@ -282,9 +295,18 @@ export WENDLOW_ARTIFACT_URI="gs://$BUCKET"
 - **`@/wendlow?host=/cloudsql/...`** means database `wendlow`, reached through the Unix socket
   that Cloud Run opens for the instance [5].
 
-The password ends up in the service's settings, so anyone who can view the service can read
-it. In this project, that's only you. At work, use IAM database authentication or Secret
-Manager instead, so no password is stored with the service.
+There's no password in the address, on purpose. `adk deploy` writes the address into the
+container image, where anyone who can read the image could read it. Instead, the script gives
+the service the secret from step 8 as `PGPASSWORD`, the variable the database driver looks in
+when an address has no password. Cloud Run fetches it when the service starts [9]. The script
+stops if it finds a password in the address. At work, IAM database authentication goes one
+step further, with no password at all.
+
+**Memory is optional.** Without a third address, the deployed bot keeps its long-term memory
+(Chapter 8) in the container, and loses it whenever Cloud Run starts a new one. To keep it, set
+`WENDLOW_MEMORY_URI` to a Memory Bank address before you deploy:
+`agentengine://projects/PROJECT/locations/LOCATION/reasoningEngines/ID`. Creating the Memory
+Bank isn't covered here, and it's billed separately.
 
 ## 11. Deploy
 
@@ -377,6 +399,8 @@ gcloud run services logs read wendlow-support --region="$WENDLOW_REGION" --limit
 | `403` or `401` from `curl` | The token is missing or expired. Run the `curl` command again; it fetches a new token each time. |
 | `Database related module not found` or `No module named 'sqlalchemy'` in the logs | Check that `echo "$WENDLOW_SESSION_URI"` starts with `postgresql+asyncpg://` (step 10), and that `wendlow_support/requirements.txt` exists. Then deploy again. |
 | `connection refused` or `No such file or directory` near `/cloudsql/` | The service isn't connected to the instance. Check `echo "$WENDLOW_SQL_CONNECTION"` prints the connection name (step 8), and deploy again. |
+| `password authentication failed` in the logs | The secret and the database user have different passwords. Run `gcloud sql users set-password wendlow --instance="$SQL_INSTANCE" --password="$(cat ~/.wendlow-db-password)"`, and deploy again. |
+| `Permission denied on secret` when deploying | The bot's account can't read the password. Run the second command under "Secret Manager" in step 8, wait a minute, and deploy again. |
 | `404` and `models/gemini-...` in the logs | Gemini isn't offered where the bot calls it. Check `GOOGLE_CLOUD_LOCATION` is `eu` (step 2), and deploy again. |
 
 ## 14. Clean up
@@ -397,6 +421,7 @@ gcloud run services delete wendlow-support --region="$WENDLOW_REGION" --quiet
 gcloud storage rm --recursive "gs://$BUCKET"
 gcloud storage rm --recursive "gs://${PROJECT_ID}_cloudbuild"
 gcloud artifacts repositories delete cloud-run-source-deploy --location="$WENDLOW_REGION" --quiet
+gcloud secrets delete wendlow-db-password --quiet
 gcloud iam service-accounts delete "$SA_EMAIL" --quiet
 rm -f ~/.wendlow-db-password
 ```
@@ -413,7 +438,7 @@ window, run step 2, then these lines, which only read what already exists:
 ```bash
 export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)")
 export WENDLOW_SQL_CONNECTION=$(gcloud sql instances describe "$SQL_INSTANCE" --format="value(connectionName)")
-export WENDLOW_SESSION_URI="postgresql+asyncpg://wendlow:$(cat ~/.wendlow-db-password)@/wendlow?host=/cloudsql/$WENDLOW_SQL_CONNECTION"
+export WENDLOW_SESSION_URI="postgresql+asyncpg://wendlow@/wendlow?host=/cloudsql/$WENDLOW_SQL_CONNECTION"
 export WENDLOW_ARTIFACT_URI="gs://$BUCKET"
 export SERVICE_URL=$(gcloud run services describe wendlow-support --region="$WENDLOW_REGION" --format="value(status.url)" 2>/dev/null)
 ```
@@ -435,3 +460,5 @@ export SERVICE_URL=$(gcloud run services describe wendlow-support --region="$WEN
 [7] ADK, "Deploy to Cloud Run". https://adk.dev/deploy/cloud-run/ (accessed 17 December 2026)
 
 [8] Google Cloud, "Create instances" (Cloud SQL for PostgreSQL). https://docs.cloud.google.com/sql/docs/postgres/create-instance (accessed 17 December 2026)
+
+[9] Google Cloud, "Configure secrets for services" (Cloud Run). https://docs.cloud.google.com/run/docs/configuring/services/secrets (accessed 25 December 2026)

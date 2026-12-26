@@ -35,7 +35,7 @@ def say(text):
 
 
 def test_the_real_app_uses_the_policy():
-    assert any(isinstance(p, WendlowPolicyPlugin) for p in real_app.plugins)
+    assert isinstance(real_app.plugins[0], WendlowPolicyPlugin)  # and it comes first
 
 
 @pytest.mark.asyncio
@@ -51,9 +51,9 @@ async def test_agent_cannot_use_a_tool_it_was_not_given():
 
 @pytest.mark.asyncio
 async def test_allowed_tools_still_work():
-    app = guarded(agents.general_agent, ("search_faq", {"query": "delivery"}), "Here you go.")
+    app = guarded(agents.general_agent, ("search_faq", {"question": "delivery"}), "Here you go.")
     events, _ = await run_app(app, say("How long is delivery?"))
-    assert "error" not in tool_results(events)[0].get("status", "")
+    assert tool_results(events)[0]["status"] == "found"
 
 
 @pytest.mark.asyncio
@@ -88,15 +88,15 @@ def test_instructions_in_remembered_messages_are_removed():
 
 @pytest.mark.asyncio
 async def test_allow_list_covers_every_tool_each_agent_has():
-    for agent in (agents.refund_agent, agents.technical_agent, agents.general_agent):
+    for agent in real_app.root_agent.graph.nodes:  # every agent, and the steps between them
         names = set()
-        for tool in agent.tools:
+        for tool in getattr(agent, "tools", []):
             if hasattr(tool, "get_tools"):
                 names |= {t.name for t in await tool.get_tools(None)}
             else:
                 names.add(getattr(tool, "name", getattr(tool, "__name__", "")))
-        missing = names - ALLOWED_TOOLS[agent.name] - {"preload_memory", "run_skill_script"}
-        assert not missing, f"{agent.name}: {missing} not on the allow list"
+        names -= {"preload_memory", "run_skill_script"}
+        assert names == ALLOWED_TOOLS.get(agent.name, set()), agent.name
 
 
 @pytest.mark.asyncio

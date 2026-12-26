@@ -1,4 +1,4 @@
-"""Every App on the platform is built here, so no team can forget a guardrail (Chapter 18)."""
+"""Every App on the platform is built here, so every team gets the guardrails (Chapter 18)."""
 
 from __future__ import annotations
 
@@ -6,35 +6,81 @@ from google.adk.apps import App
 from google.adk.models import FallbackModel
 
 from .guardrails import WendlowPolicyPlugin
-from .registry import REGISTRY, AgentRecord
+from .registry import REGISTRY, RISKS, AgentRecord
 
 # [start:approved-models]
-APPROVED_MODELS = {"gemini-3.8-flash", "gemini-3.5-flash-lite"}  # owned by the platform team
+# Owned by the platform team. A model that isn't here can't go into an App.
+APPROVED_MODELS = {"gemini-3.8-flash", "gemini-3.5-flash-lite"}
 # [end:approved-models]
+
+NEUTRAL_REPLY = "I'm sorry, I can't help with that here."
 
 
 class PlatformError(ValueError):
     """An App that breaks a platform rule; it is refused before it can run."""
 
 
-def _agents(node) -> list:
-    """Every agent in an agent or workflow, including those in route maps."""
-    found, todo = [], [node]
+def find_agents(root) -> list:
+    """Every agent the App can reach: workflow steps, sub-agents, and agents used as tools.
+
+    It can't see an agent that a function starts with ctx.run_node(), or a model that a
+    callback changes during a run. Those need a review.
+    """
+    found, seen, todo = [], set(), [root]
     while todo:
-        n = todo.pop()
-        if hasattr(n, "model") and n not in found:
-            found.append(n)
-        for edge in getattr(n, "edges", None) or []:
-            for item in edge:
-                todo += list(item.values()) if isinstance(item, dict) else [item]
-        todo += list(getattr(n, "sub_agents", None) or [])
-        todo += [t.agent for t in getattr(n, "tools", None) or [] if hasattr(t, "agent")]
+        node = todo.pop()
+        if node is None or id(node) in seen:  # two agents may use each other
+            continue
+        seen.add(id(node))
+        if hasattr(node, "model"):
+            found.append(node)
+        graph = getattr(node, "graph", None)  # a workflow's steps, however they're written
+        todo += graph.nodes if graph else []
+        todo.append(getattr(node, "_node", None))  # the agent inside a parallel worker
+        todo += getattr(node, "sub_agents", None) or []
+        for tool in getattr(node, "tools", None) or []:
+            if not getattr(tool, "include_plugins", True):
+                raise PlatformError(f"{tool.name}: include_plugins=False switches the policy off")
+            todo.append(getattr(tool, "agent", None))
     return found
 
 
-def _model_names(model) -> list[str]:
+def model_names(model) -> list[str]:
+    """The names behind an agent's model: one, or all those of a FallbackModel."""
     models = model.models if isinstance(model, FallbackModel) else [model]
     return [m if isinstance(m, str) else m.model for m in models]
+
+
+def check_record(record: AgentRecord) -> None:
+    """An owner, a risk rating the lifecycle knows, and a name nobody else uses."""
+    if not (record.owner or "").strip():
+        raise PlatformError(f"{record.name}: every agent needs an owner")
+    if record.risk not in RISKS:
+        raise PlatformError(f"{record.name}: risk must be one of {', '.join(RISKS)}")
+    if REGISTRY.get(record.name, record) != record:
+        raise PlatformError(f"{record.name}: another agent is registered under this name")
+
+
+def check_allow_list(record: AgentRecord, allowed_tools: dict[str, set[str]]) -> None:
+    """A list for this App, even an empty one: never another team's by default."""
+    if allowed_tools is None:
+        raise PlatformError(f"{record.name}: list the tools each agent may use, even if none")
+    if any(isinstance(tools, str) for tools in allowed_tools.values()):
+        raise PlatformError(f'{record.name}: write {{"a_tool"}}, a set, not "a_tool"')
+
+
+def check_models(record: AgentRecord, root_agent, app_settings: dict) -> None:
+    """Every model, including the one that writes the summaries, is approved."""
+    used = [(agent.name, agent.model) for agent in find_agents(root_agent)]
+    compaction = app_settings.get("events_compaction_config")
+    writer = getattr(getattr(compaction, "summarizer", None), "_llm", None)
+    used += [("the summarizer", writer)] if writer else []
+    for who, model in used:
+        for name in model_names(model):
+            if not name:
+                raise PlatformError(f"{record.name}: {who} has no model of its own: name one")
+            if name not in APPROVED_MODELS:
+                raise PlatformError(f"{record.name}: {who} uses unapproved model {name}")
 
 
 # [start:build-app]
@@ -43,22 +89,23 @@ def build_app(
     root_agent,
     allowed_tools: dict[str, set[str]],
     plugins: list | None = None,
+    internal_agents: frozenset[str] = frozenset(),
+    safe_reply: str = NEUTRAL_REPLY,
     **app_settings,
 ) -> App:
-    """The only way to make an App on the platform: checks, then inherited guardrails."""
-    if not record.owner:
-        raise PlatformError(f"{record.name}: every agent needs a named owner")
-    for agent in _agents(root_agent):
-        for name in _model_names(agent.model):
-            if name not in APPROVED_MODELS:
-                raise PlatformError(f"{record.name}: {agent.name} uses unapproved model {name}")
-    REGISTRY[record.name] = record  # registered before it can run, not after
-    return App(
+    """The platform's way to make an App: checks, then inherited guardrails."""
+    check_record(record)
+    check_allow_list(record, allowed_tools)
+    check_models(record, root_agent, app_settings)
+    policy = WendlowPolicyPlugin(allowed_tools, internal_agents, safe_reply)
+    app = App(
         name=record.name,
         root_agent=root_agent,
-        plugins=[WendlowPolicyPlugin(allowed_tools), *(plugins or [])],  # policy always first
+        plugins=[policy, *(plugins or [])],  # the policy always comes first
         **app_settings,
     )
+    REGISTRY[record.name] = record  # only an App that passed is registered
+    return app
 
 
 # [end:build-app]

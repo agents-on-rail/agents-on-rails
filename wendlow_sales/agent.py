@@ -40,8 +40,8 @@ app = build_app(
         name="wendlow_sales",
         owner="Sales operations lead",
         purpose="Answers customers' questions about products and stock.",
-        risk="low",
-        data=("stock levels",),
+        risk="medium",  # customers type their names and addresses to it
+        data=("stock levels", "conversations"),
     ),
     root_agent,
     allowed_tools={"sales_agent": {"stock"}},

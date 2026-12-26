@@ -7,3 +7,4 @@
 5. **Approval.** Any refund that takes the total refunded on an order above $500.00 needs a support supervisor's approval.
 6. **Timing.** Approved refunds reach the original payment method within 7 business days.
 7. **Delivery.** Delivery is free and is never refunded or charged.
+8. **Our mistakes.** If we sent the wrong item or left one out, it is refunded in full, at the price paid, with no restocking fee and no photo.

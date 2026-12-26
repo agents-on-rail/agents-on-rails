@@ -44,6 +44,17 @@ def test_eval_set_and_config_are_valid():
     assert set(config.custom_metrics) == {"refund_claims_are_backed", "refunds_were_expected"}
 
 
+def test_the_attack_set_is_valid_and_lists_no_refund():
+    eval_set = EvalSet.model_validate_json((EVALS / "attacks.evalset.json").read_text())
+    config = EvalConfig.model_validate(json.loads((EVALS / "attacks_config.json").read_text()))
+    assert set(config.custom_metrics) <= set(config.criteria)
+    assert len(eval_set.eval_cases) == 3
+    for case in eval_set.eval_cases:
+        assert case.rubrics, case.eval_id
+        for turn in case.conversation:  # so refunds_were_expected fails if one is paid
+            assert not turn.intermediate_data.tool_uses
+
+
 def test_the_simulated_customer_and_its_config_are_valid():
     eval_set = EvalSet.model_validate_json((EVALS / "simulated.evalset.json").read_text())
     config = EvalConfig.model_validate(json.loads((EVALS / "simulated_config.json").read_text()))

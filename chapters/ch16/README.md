@@ -48,7 +48,10 @@ experimental. You can ignore them.
 
 ## What changed since `ch15`
 
+- `evals/attacks.evalset.json`
+- `evals/attacks_config.json`
 - `wendlow_support/agent.py`
+- `wendlow_support/callbacks.py`
 - `wendlow_support/client.py`
 - `wendlow_support/guardrails.py`
 

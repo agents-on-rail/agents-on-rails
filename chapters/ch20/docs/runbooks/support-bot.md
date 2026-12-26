@@ -28,7 +28,8 @@ Use `--update-env-vars`, never `--set-env-vars`: `--set-env-vars` replaces all t
 settings, including the ones that send its Gemini calls through Agent Platform.
 
 Check that it worked: send one test message (`deploy/README.md`, step 12). The reply should
-be the paused message, and the trace should show no model or tool calls.
+be the paused message, and the trace should show no model or tool calls. The pause applies to
+new messages. A run that had already started can still finish, and can still pay a refund.
 
 Resume, only when the Recover steps below say so:
 
@@ -57,6 +58,7 @@ gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
 ## Investigate
 
 - Traces for affected conversations: which agent, which tools, which tool results.
+- Policy blocks: search the service's logs for `policy:`. Each line names the rule and the agent.
 - Recent changes: deployments, model versions, FAQ and policy edits, platform changes.
 - Affected customers: `wendlow_platform.operations.find_affected` with a phrase from the
   bad replies. Authorized staff only; do not copy conversations into tickets or chat.

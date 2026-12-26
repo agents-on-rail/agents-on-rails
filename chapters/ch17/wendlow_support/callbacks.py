@@ -17,7 +17,8 @@ from google.genai import types
 
 from services import orders, payments
 
-from .policy import REFUND_LIMIT, dollars, to_cents
+from .guardrails import done_already
+from .policy import REFUND_LIMIT, to_cents
 from .tools import already_paid, issue_problem, quote_partial_return, return_problem
 
 log = logging.getLogger(__name__)
@@ -240,24 +241,8 @@ def model_unavailable(
 
 def sorry(events: list, run: str) -> str:
     """An apology that names what the tools had already done in this run."""
-    results = [
-        r.response or {}
-        for event in events
-        if event.invocation_id == run
-        for r in event.get_function_responses()
-    ]
-    done = [
-        f"Your refund of {dollars(r['amount'])} ({r['refund_id']}) is issued."
-        for r in results
-        if r.get("status") == "refunded"
-    ]
-    if any(r.get("status") == "blocked" for r in results):
-        done.append("Your refund request has been passed to our team.")
-    if done:
-        done.append("There's no need to ask again.")
-    else:
-        done.append("Please try again in a few minutes.")
-    return " ".join([SORRY, *done])
+    done = done_already(events, run) or "Please try again in a few minutes."
+    return f"{SORRY} {done}"
 
 
 # [end:model-unavailable]

@@ -139,7 +139,7 @@ async def test_an_approval_covers_only_the_total_the_supervisor_was_shown():
 async def test_two_refunds_asked_for_at_the_same_moment_can_both_be_settled():
     chair = {**SOFA, "amount": "800.00"}
     runner = runner_with(
-        [("issue_refund", SOFA), ("issue_refund", chair), "Passed on.", "Passed on."]
+        [("issue_refund", SOFA), "Passed on.", ("issue_refund", chair), "Passed on."]
     )
     client.APPROVALS.clear()
     session = await runner.session_service.create_session(

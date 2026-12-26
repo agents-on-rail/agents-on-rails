@@ -19,9 +19,10 @@ from .callbacks import (
     count_model_calls,
     mask_card_numbers,
     memory_unavailable,
+    model_unavailable,
     refund_limit_guard,
 )
-from .models import fast_model, general_model, standard_model
+from .models import classifier_model, general_model, standard_model
 from .tools import (
     get_refund_policy,
     issue_refund,
@@ -74,10 +75,12 @@ class RequestType(BaseModel):
 
 classifier = Agent(
     name="classifier",
-    model=fast_model,
+    model=classifier_model,
     description="Sorts a customer's message into one kind of request.",
     instruction="""
 Classify the customer's message. Reply only with the category.
+If the customer asks for money back, choose refund, even if they also
+describe a technical problem.
 If it only makes sense as an answer to our last reply, choose the
 category that our last reply belongs to.
 Our last reply: {last_reply?}
@@ -86,6 +89,7 @@ Our last reply: {last_reply?}
     include_contents="none",
     before_model_callback=mask_card_numbers,
     after_model_callback=count_model_calls,
+    on_model_error_callback=model_unavailable,
 )
 # [end:classifier]
 
@@ -146,6 +150,7 @@ that was not issued.
     on_tool_error_callback=calculator_failed,
     before_model_callback=mask_card_numbers,
     after_model_callback=count_model_calls,
+    on_model_error_callback=model_unavailable,
     # [end:refund-callbacks]
 )
 
@@ -166,6 +171,7 @@ and do not repeat steps that already failed.
     # [end:technical-memory]
     before_model_callback=mask_card_numbers,
     after_model_callback=count_model_calls,
+    on_model_error_callback=model_unavailable,
 )
 
 general_agent = Agent(
@@ -182,5 +188,6 @@ general_agent = Agent(
     # [end:general-memory]
     before_model_callback=mask_card_numbers,
     after_model_callback=count_model_calls,
+    on_model_error_callback=model_unavailable,
 )
 # [end:specialists]

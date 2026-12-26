@@ -28,6 +28,11 @@ def receipt(refund: dict) -> dict:
     return {k: v for k, v in refund.items() if k != "request_id"}
 
 
+def refunds_on(order_id: str) -> list[dict]:
+    """The refunds already issued on an order, as the bot may see them."""
+    return [receipt(r) for r in REFUNDS if r["order_id"] == order_id]
+
+
 def send_refund(order_id: str, amount: Decimal, reason: str, request_id: str, **item) -> dict:
     """Record a refund and return it with its ID (R-0001, ...).
 

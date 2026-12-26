@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from google.adk.tools.openapi_tool.openapi_spec_parser.openapi_toolset import OpenAPIToolset
+from google.adk.tools.openapi_tool import OpenAPIToolset
 
 SPEC = (Path(__file__).parent / "courier.openapi.json").read_text()
 

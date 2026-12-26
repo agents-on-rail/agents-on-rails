@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from decimal import Decimal, InvalidOperation
+from typing import Any
 
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.models.llm_request import LlmRequest
@@ -131,6 +132,41 @@ def memory_unavailable(
 
 
 # [end:memory-unavailable]
+
+
+# [start:calculator-check]
+NO_CALCULATION = {
+    "status": "error",
+    "message": (
+        "The calculator gave no answer. Do not work it out yourself: tell the "
+        "customer you can't give that total right now."
+    ),
+}
+
+
+def calculator_failed(
+    tool: BaseTool,
+    args: dict,
+    tool_context: ToolContext,
+    error: Exception,
+) -> dict | None:
+    """When a tool fails: if it was the calculator, let the agent carry on."""
+    return dict(NO_CALCULATION) if tool.name == "calculator" else None
+
+
+def calculator_must_answer(
+    tool: BaseTool,
+    args: dict,
+    tool_context: ToolContext,
+    tool_response: Any,
+) -> dict | None:
+    """After a tool: an empty reply from the calculator is not an answer."""
+    if tool.name == "calculator" and not re.search(r"\d", str(tool_response)):
+        return dict(NO_CALCULATION)  # it holds no number
+    return None
+
+
+# [end:calculator-check]
 
 
 # [start:log-usage]

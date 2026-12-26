@@ -1,8 +1,11 @@
 """Chapter 16: which replies count as promises, and card numbers masked before they are stored."""
 
+from types import SimpleNamespace
+
 import pytest
 from google.adk.apps import App
 from google.adk.artifacts import InMemoryArtifactService
+from google.adk.models.llm_response import LlmResponse
 from google.genai import types
 
 from tests.fakes import ScriptedLlm
@@ -64,3 +67,14 @@ async def test_card_numbers_are_masked_before_they_are_stored(card):
 
 def test_the_agent_and_the_app_mask_the_same_numbers():
     assert callbacks.CARD.pattern == guardrails.CARD.pattern
+
+
+@pytest.mark.asyncio
+async def test_a_calculation_may_mention_a_discount():
+    text = "15.00 with 10% off is 13.50"
+    reply = LlmResponse(content=types.Content(role="model", parts=[types.Part(text=text)]))
+    plugin = WendlowPolicyPlugin()
+    for agent, stopped in (("calculator", False), ("refund_agent", True)):
+        context = SimpleNamespace(agent_name=agent)
+        checked = await plugin.after_model_callback(callback_context=context, llm_response=reply)
+        assert (checked is not None) == stopped

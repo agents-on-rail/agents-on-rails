@@ -13,7 +13,14 @@ from google.adk.tools.skill_toolset import SkillToolset
 from google.genai import types
 from pydantic import BaseModel, Field, field_validator
 
-from .callbacks import count_model_calls, mask_card_numbers, memory_unavailable, refund_limit_guard
+from .callbacks import (
+    calculator_failed,
+    calculator_must_answer,
+    count_model_calls,
+    mask_card_numbers,
+    memory_unavailable,
+    refund_limit_guard,
+)
 from .models import fast_model, general_model, standard_model
 from .tools import (
     get_refund_policy,
@@ -87,8 +94,10 @@ calculator = Agent(
     name="calculator",
     model=standard_model,
     description="Does arithmetic exactly by writing and running Python code.",
-    instruction="Answer the calculation by writing and running Python code. Use Decimal for money.",
-    code_executor=BuiltInCodeExecutor(),  # a built-in tool: it must be alone in its agent
+    instruction="Write and run Python code for the answer. Use Decimal for money.",
+    code_executor=BuiltInCodeExecutor(),  # keep it alone in its agent
+    before_model_callback=mask_card_numbers,
+    after_model_callback=count_model_calls,
 )
 # [end:calculator]
 
@@ -119,7 +128,7 @@ the customer what it says; never claim a refund that was not issued.
         get_refund_policy,
         quote_partial_return,  # always exact: Wendlow Home's own rules, in code
         refund_partial_return,  # the procedure, in code: quote, then refund
-        AgentTool(agent=calculator),  # if needed: any other sum the model must check
+        AgentTool(agent=calculator),  # if needed: any other calculation
         issue_refund,
         load_uploads,
         returns_skills,  # how to talk a customer through a partial return
@@ -132,6 +141,8 @@ the customer what it says; never claim a refund that was not issued.
     # [end:planner]
     # [start:refund-callbacks]
     before_tool_callback=refund_limit_guard,
+    after_tool_callback=calculator_must_answer,
+    on_tool_error_callback=calculator_failed,
     before_model_callback=mask_card_numbers,
     after_model_callback=count_model_calls,
     # [end:refund-callbacks]

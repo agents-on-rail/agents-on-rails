@@ -280,9 +280,18 @@ def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, **i
 # [end:pay]
 
 
+def _tidy(sku: str) -> str:
+    """An item's code the way orders write it, however the model typed it."""
+    return str(sku).strip().upper()
+
+
 # [start:quote]
 def quote_partial_return(
-    order_id: str, sku: str, quantity: int, damaged: bool, tool_context: ToolContext
+    order_id: str,
+    sku: str,
+    quantity: int,
+    damaged: bool,
+    tool_context: ToolContext,
 ) -> dict:
     """Work out exactly what a customer gets back for returning some items of an order.
 
@@ -301,11 +310,14 @@ def quote_partial_return(
     if problem := _order_problem(order_id, tool_context):
         return problem
     order = orders.get_order(order_id)
-    item = next((i for i in order["items"] if i["sku"] == sku), None)
+    item = next((i for i in order["items"] if i["sku"] == _tidy(sku)), None)
     if item is None or type(quantity) is not int or not 0 < quantity <= item["qty"]:
         return {"status": "error", "message": "That item or quantity is not on the order."}
+    if type(damaged) is not bool:  # in Python, the text "false" counts as true
+        return {"status": "error", "message": "damaged must be true or false."}
     discount = Decimal(order["order_discount_rate"])
-    unit_paid = to_cents(Decimal(item["price"]) * (1 - discount))  # discount spread evenly
+    # The discount is spread evenly over the items.
+    unit_paid = to_cents(Decimal(item["price"]) * (1 - discount))
     goods = to_cents(unit_paid * quantity)
     fee = Decimal("0.00") if damaged else to_cents(goods * RESTOCKING_FEE_RATE)
     return {
@@ -345,7 +357,7 @@ async def refund_partial_return(
     if damaged or _reports_damage(reason, tool_context):  # the model's word, or the customer's
         if problem := await _photo_problem(tool_context):
             return problem
-    item = {"sku": sku, "quantity": quantity, "damaged": damaged}
+    item = {"sku": _tidy(sku), "quantity": quantity, "damaged": damaged}
     result = _pay(order_id, quote["refund"], reason, tool_context, **item)
     return {**result, "quote": quote}
 

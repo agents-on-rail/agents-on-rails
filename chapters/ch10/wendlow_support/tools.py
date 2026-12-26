@@ -233,9 +233,18 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
 # [end:issue-refund]
 
 
+def _tidy(sku: str) -> str:
+    """An item's code the way orders write it, however the model typed it."""
+    return str(sku).strip().upper()
+
+
 # [start:quote]
 def quote_partial_return(
-    order_id: str, sku: str, quantity: int, damaged: bool, tool_context: ToolContext
+    order_id: str,
+    sku: str,
+    quantity: int,
+    damaged: bool,
+    tool_context: ToolContext,
 ) -> dict:
     """Work out exactly what a customer gets back for returning some items of an order.
 
@@ -254,11 +263,14 @@ def quote_partial_return(
     order = orders.get_order_for(tool_context.user_id, order_id)
     if order is None:
         return {"status": "error", "message": f"No order {order_id} on this customer's account."}
-    item = next((i for i in order["items"] if i["sku"] == sku), None)
-    if item is None or not 0 < quantity <= item["qty"]:
+    item = next((i for i in order["items"] if i["sku"] == _tidy(sku)), None)
+    if item is None or type(quantity) is not int or not 0 < quantity <= item["qty"]:
         return {"status": "error", "message": "That item or quantity is not on the order."}
+    if type(damaged) is not bool:  # in Python, the text "false" counts as true
+        return {"status": "error", "message": "damaged must be true or false."}
     discount = Decimal(order["order_discount_rate"])
-    unit_paid = to_cents(Decimal(item["price"]) * (1 - discount))  # discount spread evenly
+    # The discount is spread evenly over the items.
+    unit_paid = to_cents(Decimal(item["price"]) * (1 - discount))
     goods = to_cents(unit_paid * quantity)
     fee = Decimal("0.00") if damaged else to_cents(goods * RESTOCKING_FEE_RATE)
     return {

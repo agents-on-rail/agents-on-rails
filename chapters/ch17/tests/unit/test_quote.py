@@ -33,6 +33,20 @@ def test_impossible_quantities_are_refused(qty):
     assert quote_partial_return("WH-10399", "PEBBLE-MUG", qty, False, ANANYA)["status"] == "error"
 
 
+def test_half_a_cent_is_rounded_up():
+    quote = quote_partial_return("WH-10399", "PEBBLE-MUG", 3, False, ANANYA)
+    assert quote["restocking_fee"] == "2.03" and quote["refund"] == "38.47"  # from 2.025
+
+
+@pytest.mark.parametrize("qty, damaged", [("2", False), (2.5, False), (True, False), (2, "false")])
+def test_values_of_the_wrong_type_are_refused(qty, damaged):
+    assert quote_partial_return("WH-10399", "PEBBLE-MUG", qty, damaged, ANANYA)["status"] == "error"
+
+
+def test_an_item_code_is_tidied():
+    assert quote_partial_return("WH-10399", " pebble-mug ", 2, False, ANANYA)["refund"] == "25.65"
+
+
 def test_only_the_customers_own_orders():
     olivia = SimpleNamespace(user_id="olivia")
     assert quote_partial_return("WH-10399", "PEBBLE-MUG", 2, False, olivia)["status"] == "error"

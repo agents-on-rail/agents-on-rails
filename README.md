@@ -48,7 +48,7 @@ Start `adk web` and `adk run` from the chapter folder itself (the folder that co
 | `chapters/chNN/` | The code at the end of each chapter | 2–15 |
 | `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks, state, memory, artifacts, calculations, planning, skills, models, the runner, supervisor approval | 2–14 |
 | `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets, payments, customer accounts | 3–7 |
-| `evals/` | The evaluation set, criteria and a custom metric | 15 |
+| `evals/` | The evaluation set, a simulated customer, criteria and two custom metrics | 15 |
 | `tests/unit/` | Tests with scripted models: no API key, no network | 2–15 |
 | `exercises/chNN/` | Exercise solutions | 2–15 |
 | `samples/` | Photos to upload when the bot asks for one: Olivia's cracked jug and Sofía's sofa | 9, 14 |

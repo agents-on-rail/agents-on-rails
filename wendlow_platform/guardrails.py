@@ -117,6 +117,8 @@ class WendlowPolicyPlugin(BasePlugin):
     # [start:no-promises]
     async def after_model_callback(self, *, callback_context, llm_response) -> LlmResponse | None:
         """After every model call: never send a reply that makes a commitment we did not make."""
+        if callback_context.agent_name == "calculator":
+            return None  # only the refund agent reads it, and that agent's reply is checked
         parts = llm_response.content.parts if llm_response.content else None
         text = " ".join(p.text for p in parts or [] if p.text and not p.thought)
         if not PROMISES.search(text):

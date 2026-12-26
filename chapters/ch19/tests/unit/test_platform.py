@@ -1,5 +1,7 @@
 """Chapter 18: every App is built by the platform, inherits its guardrails and is registered."""
 
+from dataclasses import replace
+
 import pytest
 from google.adk import Agent, Workflow
 from google.adk.apps.app import EventsCompactionConfig
@@ -175,3 +177,22 @@ def test_stock_is_found_by_code_or_name(asked, status, codes):
     answer = check_stock(asked)
     assert answer["status"] == status
     assert codes is None or list(answer["similar"]) == codes
+
+
+def test_an_app_can_be_built_again_after_its_status_moved():
+    first = record("again")
+    build_app(first, helper(), allowed_tools={})
+    REGISTRY["again"] = replace(first, status="live", version=2)
+    build_app(first, helper(), allowed_tools={})
+    assert (REGISTRY["again"].status, REGISTRY["again"].version) == ("live", 2)
+    with pytest.raises(PlatformError, match="another agent is registered"):
+        build_app(replace(first, risk="high"), helper(), allowed_tools={})
+    REGISTRY["again"] = replace(first, status="retired")
+    with pytest.raises(PlatformError, match="again is retired"):
+        build_app(first, helper(), allowed_tools={})
+
+
+def test_a_status_the_lifecycle_does_not_know_is_refused():
+    with pytest.raises(PlatformError, match="status must be one of draft, approved"):
+        build_app(replace(record("refused"), status="Lvie"), helper(), allowed_tools={})
+    assert "refused" not in REGISTRY

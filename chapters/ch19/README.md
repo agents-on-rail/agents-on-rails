@@ -48,6 +48,8 @@ experimental. You can ignore them.
 
 ## What changed since `ch18`
 
+- `wendlow_platform/factory.py`
 - `wendlow_platform/lifecycle.py`
+- `wendlow_platform/registry.py`
 
-To see every change line by line, new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch18 ch19`
+To see every change line by line, tests, exercises and new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch18 ch19`

@@ -171,7 +171,8 @@ experimental. You can ignore them.
             text += f"\n## What changed since `{prev}`\n\n"
             text += "\n".join(f"- `{p}`" for p in changed) + "\n"
             text += (
-                "\nTo see every change line by line, new files included, from the `chapters` "
+                "\nTo see every change line by line, tests, exercises and new files included, "
+                "from the `chapters` "
                 f"folder: `diff -ruN -x __pycache__ -x .adk -x README.md {prev} {tag}`\n"
             )
     return text

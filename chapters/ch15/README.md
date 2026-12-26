@@ -55,4 +55,4 @@ experimental. You can ignore them.
 - `evals/support.evalset.json`
 - `evals/test_config.json`
 
-To see every change line by line, new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch14 ch15`
+To see every change line by line, tests, exercises and new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch14 ch15`

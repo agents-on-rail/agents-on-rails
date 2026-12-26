@@ -53,4 +53,4 @@ experimental. You can ignore them.
 - `wendlow_support/callbacks.py`
 - `wendlow_support/nodes.py`
 
-To see every change line by line, new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch07 ch08`
+To see every change line by line, tests, exercises and new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch07 ch08`

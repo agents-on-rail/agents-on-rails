@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from google.adk.apps import App
 from google.adk.models import FallbackModel
 
 from .guardrails import WendlowPolicyPlugin
-from .registry import REGISTRY, RISKS, AgentRecord
+from .registry import REGISTRY, RISKS, STATUSES, AgentRecord
 
 # [start:approved-models]
 # Owned by the platform team. A model that isn't here can't go into an App.
@@ -57,7 +59,13 @@ def check_record(record: AgentRecord) -> None:
         raise PlatformError(f"{record.name}: every agent needs an owner")
     if record.risk not in RISKS:
         raise PlatformError(f"{record.name}: risk must be one of {', '.join(RISKS)}")
-    if REGISTRY.get(record.name, record) != record:
+    if record.status not in STATUSES:
+        raise PlatformError(f"{record.name}: status must be one of {', '.join(STATUSES)}")
+    known = REGISTRY.get(record.name, record)
+    if known.status == "retired":
+        raise PlatformError(f"{record.name} is retired: a returning agent needs a new name")
+    # Its status and version may have moved on since the App was first built (Chapter 19).
+    if replace(known, status=record.status, version=record.version) != record:
         raise PlatformError(f"{record.name}: another agent is registered under this name")
 
 
@@ -104,7 +112,7 @@ def build_app(
         plugins=[policy, *(plugins or [])],  # the policy always comes first
         **app_settings,
     )
-    REGISTRY[record.name] = record  # only an App that passed is registered
+    REGISTRY.setdefault(record.name, record)  # only an App that passed is registered
     return app
 
 

@@ -9,14 +9,14 @@ from .registry import REGISTRY, AgentRecord
 # [start:stages]
 STAGES = (
     "idea",  # a problem, an owner, and a reason an agent is the right tool
-    "assess",  # risk rating, data, actions, regulatory questions
+    "assess",  # risk rating, data, actions, which laws apply
     "design",  # the rails: graph, tools, guards, human approvals
     "build",  # code, unit tests, the agent's entry in the register (draft)
     "evaluate",  # evaluation set, red-team cases, cost estimate
-    "approve",  # the publish check, then sign-off (approved)
-    "launch",  # deployed through the pipeline, watched closely (live)
+    "approve",  # sign-offs, then the publish check (approved)
+    "launch",  # deployed the standard way, watched closely (live)
     "operate",  # monitoring, incidents, reviews
-    "change",  # any material change goes back through evaluate and approve
+    "change",  # a material change goes back through evaluate and approve
     "retire",  # switched off, access removed, data handled (retired)
 )
 # [end:stages]
@@ -34,7 +34,12 @@ class Requirements:
 
 REQUIREMENTS = {
     "low": Requirements(5, 0.80, frozenset({"owner"})),
-    "medium": Requirements(10, 0.90, frozenset({"owner", "security"}), runbook=True),
+    "medium": Requirements(
+        10,
+        0.90,
+        frozenset({"owner", "security", "privacy"}),
+        runbook=True,
+    ),
     "high": Requirements(
         20,
         0.95,
@@ -46,32 +51,41 @@ REQUIREMENTS = {
 # [end:requirements]
 
 
+# [start:publish-check]
 @dataclass
 class Evidence:
-    """What the team brings to the publish check."""
+    """What the team brings to the publish check, for one version of one agent."""
 
+    agent: str = ""
+    version: int = 0
     eval_cases: int = 0
-    eval_pass_rate: float = 0.0
-    sign_offs: set[str] = field(default_factory=set)
-    red_team_done: bool = False
+    eval_pass_rate: float = 0.0  # 0.96, not 96
+    sign_offs: dict[str, str] = field(default_factory=dict)  # role: person's name
+    red_team_passed: bool = False
     runbook: str = ""  # a link to the agent's runbook (Chapter 20)
 
 
-# [start:publish-check]
 def publish_check(record: AgentRecord, evidence: Evidence) -> list[str]:
-    """Everything still missing before this agent may go live; an empty list means ready."""
+    """What is still missing before this agent may go live. Empty means ready."""
     need = REQUIREMENTS[record.risk]
+    n, rate = evidence.eval_cases, evidence.eval_pass_rate
+    signed = {role for role, who in evidence.sign_offs.items() if who.strip()}
     missing = []
-    if evidence.eval_cases < need.min_cases:
-        missing.append(f"evaluation set has {evidence.eval_cases} cases; needs {need.min_cases}")
-    if evidence.eval_pass_rate < need.min_pass_rate:
-        missing.append(f"pass rate {evidence.eval_pass_rate:.0%}; needs {need.min_pass_rate:.0%}")
-    for who in sorted(need.sign_offs - evidence.sign_offs):
-        missing.append(f"sign-off missing: {who}")
-    if need.red_team and not evidence.red_team_done:
-        missing.append("red-team cases not run")
-    if need.runbook and not evidence.runbook:
+    if (evidence.agent, evidence.version) != (record.name, record.version):
+        missing.append(f"evidence isn't for {record.name} v{record.version}")
+    if n < need.min_cases:
+        missing.append(f"evaluation set has {n} cases; needs {need.min_cases}")
+    if not need.min_pass_rate <= rate <= 1:  # "not a number" fails too
+        missing.append(f"pass rate {rate:.1%}; needs {need.min_pass_rate:.0%}")
+    for role in sorted(need.sign_offs - signed):
+        missing.append(f"sign-off missing: {role}")
+    if need.red_team and evidence.red_team_passed is not True:
+        missing.append("red-team cases not passed")
+    if need.runbook and not evidence.runbook.strip():
         missing.append("no runbook")
+    if record.risk == "low" and record.actions:
+        changes = ", ".join(record.actions)
+        missing.append(f"rated low, but it can change {changes}")
     return missing
 
 
@@ -81,35 +95,59 @@ def publish_check(record: AgentRecord, evidence: Evidence) -> list[str]:
 ALLOWED = {
     "draft": {"approved", "retired"},
     "approved": {"live", "draft", "retired"},
-    "live": {"paused", "draft", "retired"},  # "draft": a material change needs a new check
-    "paused": {"live", "retired"},
+    "live": {"paused", "draft", "retired"},  # "draft": after a material change
+    "paused": {"live", "draft", "retired"},
     "retired": set(),  # retired is final: a returning agent is a new agent
 }
-MATERIAL = {"model", "instructions", "tools", "data", "actions", "guardrails"}
 
 
 class LifecycleError(ValueError):
     """A move the lifecycle does not allow."""
 
 
-def move(record: AgentRecord, status: str, evidence: Evidence | None = None) -> AgentRecord:
+def check_current(record: AgentRecord) -> None:
+    """Refuse an old copy of a record: only the register's entry counts."""
+    if REGISTRY.get(record.name, record) != record:
+        raise LifecycleError(f"{record.name}: the register has changed")
+
+
+def move(
+    record: AgentRecord,
+    status: str,
+    evidence: Evidence | None = None,
+) -> AgentRecord:
     """Change an agent's status in the register, if the lifecycle allows it."""
-    if status not in ALLOWED[record.status]:
-        raise LifecycleError(f"{record.name}: cannot go from {record.status} to {status}")
+    check_current(record)
+    old = record.status
+    if status not in ALLOWED[old]:
+        raise LifecycleError(f"{record.name}: cannot go from {old} to {status}")
     if status == "approved":
         missing = publish_check(record, evidence or Evidence())
         if missing:
-            raise LifecycleError(f"{record.name} is not ready: " + "; ".join(missing))
+            gaps = "; ".join(missing)
+            raise LifecycleError(f"{record.name} is not ready: {gaps}")
     updated = replace(record, status=status)
     REGISTRY[record.name] = updated
     return updated
 
 
-def record_change(record: AgentRecord, kind: str) -> AgentRecord:
-    """A change to a live agent: material changes send it back through the publish check."""
-    if kind in MATERIAL and record.status in {"approved", "live"}:
-        return move(record, "draft")
-    return record
-
-
 # [end:transitions]
+
+# [start:change]
+# Every other kind is material: model, instructions, tools, data, guardrails...
+NOT_MATERIAL = {"typo"}
+
+
+def record_change(record: AgentRecord, kind: str) -> AgentRecord:
+    """A material change makes a new version, which starts as a draft."""
+    check_current(record)
+    if kind in NOT_MATERIAL:
+        return record
+    if record.status != "draft":
+        record = move(record, "draft")
+    updated = replace(record, version=record.version + 1)
+    REGISTRY[record.name] = updated
+    return updated
+
+
+# [end:change]

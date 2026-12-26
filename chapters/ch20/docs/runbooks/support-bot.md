@@ -8,6 +8,7 @@ current, and test it (Chapter 20).
 | Owner | Head of Customer Experience (business); support engineering (technical) |
 | Risk | High: moves money, reads personal data |
 | On call | Support engineering rota; escalation to the platform team |
+| Sign-offs out of hours | Owner and business: the duty manager in customer experience. Security and privacy: the security engineer on call |
 | Dashboards | Cloud Monitoring "wendlow-support"; Cloud Trace filtered by service |
 | Emergency stop | Set `WENDLOW_AGENTS_PAUSED=1` on the Cloud Run service (new revision, about a minute). Commands below. |
 
@@ -53,7 +54,8 @@ gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
 3. Contain: for severity 1, pause the bot (emergency stop). Customers see the paused message
    and the support email address.
 4. Open an incident channel; write down times and actions as you go.
-5. Tell the owner and, for severity 1, security and privacy.
+5. Tell the owner and, for severity 1, security and privacy. If personal data was exposed,
+   say so at once: under the GDPR, the company may have only 72 hours to notify the authority.
 
 ## Investigate
 
@@ -70,9 +72,12 @@ gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
 - Undo bad turns in affected sessions with `undo_turn` so the agent stops building on them.
   This does not undo anything outside ADK: payments, emails, tickets.
 - Decide with the owner how to put things right for affected customers.
-- Resume (remove the emergency stop, as above) only after the evaluation set passes.
+- A fix that changes the agent makes a new version, so it needs a new publish check
+  (Chapter 19): the evaluation set and the red-team cases pass, and each sign-off is given,
+  out of hours by the people in the table above.
+- Resume (remove the emergency stop, as above) only after the check passes.
 
-## Afterwards
+## Afterward
 
 A blameless review within five business days: what happened, why the checks did not catch
 it, what changes. Update this runbook.

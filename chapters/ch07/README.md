@@ -56,4 +56,4 @@ experimental. You can ignore them.
 - `wendlow_support/nodes.py`
 - `wendlow_support/tools.py`
 
-To see every change line by line, new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch06 ch07`
+To see every change line by line, tests, exercises and new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch06 ch07`

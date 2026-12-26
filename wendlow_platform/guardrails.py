@@ -33,6 +33,10 @@ ALLOWED_TOOLS = {
 }  # fmt: skip
 # [end:allowed-tools]
 
+# The support bot's own: agents whose words customers never read, and its refund tools.
+INTERNAL_AGENTS = frozenset({"calculator", "classifier"})
+REFUND_TOOLS = {"issue_refund", "refund_partial_return"}
+
 MAX_MODEL_CALLS = 20  # in one run, as in client.py (Section 13.3)
 
 # [start:patterns]
@@ -97,6 +101,7 @@ def done_already(events: list, run: str) -> str:
         for event in events
         if event.invocation_id == run
         for r in event.get_function_responses()
+        if r.name in REFUND_TOOLS  # another team's "blocked" isn't about a refund
     ]
     done = [
         f"Your refund of ${Decimal(r['amount']):,.2f} ({r['refund_id']}) is issued."
@@ -111,8 +116,16 @@ def done_already(events: list, run: str) -> str:
 class WendlowPolicyPlugin(BasePlugin):
     """Emergency stop, masked cards, default-deny tools, untrusted results, no unbacked promises."""
 
-    def __init__(self, allowed_tools: dict[str, set[str]] | None = None) -> None:
+    def __init__(
+        self,
+        allowed_tools: dict[str, set[str]] | None = None,
+        internal_agents: frozenset[str] = INTERNAL_AGENTS,
+        safe_reply: str = SAFE_REPLY,
+    ) -> None:
+        """Without settings, it's the support bot's. build_app() always passes the team's."""
         super().__init__(name="wendlow_policy")
+        self.internal_agents = internal_agents
+        self.safe_reply = safe_reply
         self.allowed_tools = ALLOWED_TOOLS if allowed_tools is None else allowed_tools
 
     # [start:mask-messages]
@@ -176,8 +189,8 @@ class WendlowPolicyPlugin(BasePlugin):
     async def after_model_callback(self, *, callback_context, llm_response):
         """After every model reply: remove a promise the company didn't make."""
         agent = callback_context.agent_name
-        if agent in {"calculator", "classifier"}:
-            return None  # customers never read what these two write
+        if agent in self.internal_agents:
+            return None  # customers never read what these write
         parts = (llm_response.content and llm_response.content.parts) or []
         text = " ".join(p.text for p in parts if p.text and not p.thought)
         if not PROMISES.search(text):
@@ -187,7 +200,7 @@ class WendlowPolicyPlugin(BasePlugin):
         if not any(p.function_call for p in kept):  # the customer needs a reply
             events = callback_context.session.events
             done = done_already(events, callback_context.invocation_id)
-            kept.append(types.Part(text=done or SAFE_REPLY))
+            kept.append(types.Part(text=done or self.safe_reply))
         llm_response.content.parts = kept  # changed in place
         return None
 

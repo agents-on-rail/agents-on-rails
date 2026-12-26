@@ -51,6 +51,7 @@ Start `adk web` and `adk run` from the chapter folder itself (the folder that co
 | `wendlow_support/` | The support bot: workflow, routing, specialist agents, tools, callbacks, state, memory, artifacts, calculations, planning, skills, models, the runner, supervisor approval, guardrails, services by URI; built through the platform; the return window in code | 2–20 |
 | `wendlow_platform/` | The platform every App is built through: `build_app()`, the approved models, the policy plugin, the agent register, the lifecycle and publish check, incident tools | 18–20 |
 | `wendlow_stock/` | The warehouse team's stock agent, offered to other agents over A2A | 18 |
+| `wendlow_sales/` | The sales team's agent, which asks the stock agent over A2A | 18 |
 | `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets, payments, customer accounts | 3–7 |
 | `evals/` | The evaluation set, a simulated customer, criteria and two custom metrics | 15 |
 | `docs/runbooks/` | The support bot's runbook, for whoever is on call | 20 |

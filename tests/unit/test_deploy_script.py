@@ -98,3 +98,17 @@ def test_memory_address_is_passed_only_when_set(tmp_path):
     assert "--memory_service_uri" not in run_script(tmp_path).stdout
     result = run_script(tmp_path, WENDLOW_MEMORY_URI="agentengine://123")
     assert "--memory_service_uri=agentengine://123" in result.stdout.splitlines()
+
+
+@pytest.mark.parametrize(
+    "region,location,works",
+    [
+        ("europe-west2", "eu", True),
+        ("europe-west1", "eu", True),
+        ("us-central1", "eu", False),
+        ("europe-west2", "global", False),
+    ],
+)
+def test_only_approved_regions_are_deployed_to(tmp_path, region, location, works):
+    run = run_script(tmp_path, WENDLOW_REGION=region, GOOGLE_CLOUD_LOCATION=location)
+    assert (run.returncode == 0) is works and bool(run.stdout) is works

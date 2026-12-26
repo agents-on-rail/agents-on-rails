@@ -53,11 +53,15 @@ experimental. You can ignore them.
 - `wendlow_platform/__init__.py`
 - `wendlow_platform/factory.py`
 - `wendlow_platform/guardrails.py`
+- `wendlow_platform/models.py`
 - `wendlow_platform/registry.py`
+- `wendlow_sales/__init__.py`
+- `wendlow_sales/agent.py`
 - `wendlow_stock/__init__.py`
 - `wendlow_stock/a2a_server.py`
 - `wendlow_stock/agent.py`
 - `wendlow_support/agent.py`
 - `wendlow_support/guardrails.py`
+- `wendlow_support/models.py`
 
 To see every change line by line, new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch17 ch18`

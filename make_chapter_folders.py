@@ -75,6 +75,7 @@ CODE = (
     "services",
     "wendlow_platform",
     "wendlow_stock",
+    "wendlow_sales",
     "evals",
     "deploy",
     "docs",

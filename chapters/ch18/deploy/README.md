@@ -51,7 +51,7 @@ now.
 *Where:* Ubuntu window. Every command from here on runs in this folder, in this window:
 
 ```bash
-cd ~/agents-on-rails/chapters/ch17
+cd ~/agents-on-rails/chapters/ch18   # or the later chapter you're reading
 source ~/agents-on-rails/.venv/bin/activate
 ```
 
@@ -71,7 +71,8 @@ export BUCKET="${PROJECT_ID}-wendlow-artifacts"
 
 Two locations, on purpose:
 
-- **`WENDLOW_REGION`** is where the bot, its database and its bucket live: London.
+- **`WENDLOW_REGION`** is where the bot, its database and its bucket live: London. From Chapter 18,
+  the script accepts only London and `europe-west1` (Belgium), the regions the platform approves.
 - **`GOOGLE_CLOUD_LOCATION`** is where the bot calls Gemini: `eu`, Agent Platform's EU
   *multi-region*, a group of regions in the EU. Neither of the bot's models, Gemini 3.8 Flash
   and Gemini 3.5 Flash-Lite, is offered in London, or in any other single European region
@@ -306,7 +307,7 @@ Bank isn't covered here, and it's billed separately.
 
 ## 11. Deploy
 
-*Where:* the same window, in `~/agents-on-rails/chapters/ch17`, with `(.venv)` at the start
+*Where:* the same window, in the same folder, with `(.venv)` at the start
 of the prompt. The script stops with a message if a variable is missing, or if the bot's folder
 holds a `.env` file, because its key would go into the image:
 

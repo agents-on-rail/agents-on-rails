@@ -1,17 +1,14 @@
 """Which model each agent uses, in one place, with pinned versions (Chapter 12)."""
 
 from google.adk.models import FallbackModel, Gemini
-from google.genai import types
+
+from wendlow_platform.models import SETTINGS  # the retries and the time limit
 
 # [start:models]
 # Pinned names, unlike "gemini-flash-latest", which moves to a newer model.
 # Change one only when your evaluations pass with the new one (Chapter 15).
 FAST = "gemini-3.5-flash-lite"  # one quick decision, or a backup
 STANDARD = "gemini-3.8-flash"  # conversations with tools
-
-RETRIES = types.HttpRetryOptions(attempts=3, initial_delay=1)
-LIMIT = types.HttpOptions(timeout=180_000)  # milliseconds: 3 minutes
-SETTINGS = {"retry_options": RETRIES, "client_kwargs": {"http_options": LIMIT}}
 
 fast_model = Gemini(model=FAST, **SETTINGS)
 standard_model = Gemini(model=STANDARD, **SETTINGS)

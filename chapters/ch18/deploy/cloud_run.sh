@@ -1,7 +1,7 @@
 #!/bin/sh
 # Chapter 17: deploy Wendlow Home's support bot to Cloud Run with the ADK command line.
 #
-# Run it from chapters/ch17 after the one-time setup in deploy/README.md, which creates
+# Run it after the one-time setup in deploy/README.md, which creates
 # everything named below and sets these six variables. WENDLOW_MEMORY_URI is optional (step 10).
 set -eu
 cd "$(dirname "$0")/.."  # the chapter's folder, wherever you start it from
@@ -12,6 +12,12 @@ cd "$(dirname "$0")/.."  # the chapter's folder, wherever you start it from
 : "${WENDLOW_SQL_CONNECTION:?set WENDLOW_SQL_CONNECTION, the Cloud SQL connection name (step 8)}"
 : "${WENDLOW_SESSION_URI:?set WENDLOW_SESSION_URI, postgresql+asyncpg://... (step 10)}"
 : "${WENDLOW_ARTIFACT_URI:?set WENDLOW_ARTIFACT_URI, gs://... (step 10)}"
+
+# Chapter 18: the platform decides where customers' data may be, not whoever deploys.
+case "$WENDLOW_REGION/$GOOGLE_CLOUD_LOCATION" in
+  europe-west2/eu | europe-west1/eu) ;;
+  *) echo "the platform approves only europe-west2 or europe-west1, with Gemini in eu" >&2; exit 1 ;;
+esac
 
 # The session address ends up in the container image, so the password must not be in it.
 case "$WENDLOW_SESSION_URI" in

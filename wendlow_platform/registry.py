@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 RISKS = ("low", "medium", "high")
+STATUSES = ("draft", "approved", "live", "paused", "retired")
 
 
 # [start:record]
@@ -18,6 +19,7 @@ class AgentRecord:
     data: tuple[str, ...]  # kinds of data it reads, such as ("orders",)
     actions: tuple[str, ...] = ()  # what it can change, such as ("refunds",)
     status: str = "draft"  # draft, approved, live, paused, retired (Ch 19)
+    version: int = 1  # goes up with each material change (Ch 19)
     tags: dict[str, str] = field(default_factory=dict)
 
 

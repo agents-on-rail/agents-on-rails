@@ -18,13 +18,15 @@ def _text(content) -> str:
 
 
 def _issued_ids(invocation: Invocation) -> set[str]:
-    """Refund IDs that a refund tool actually returned with status "refunded"."""
+    """Refund IDs that a tool returned: just issued, or already on the order."""
     data = invocation.intermediate_data
     ids = set()
     for response in getattr(data, "tool_responses", None) or []:
         result = response.response or {}
         if response.name in REFUND_TOOLS and result.get("status") == "refunded":
             ids.add(result.get("refund_id"))
+        if response.name == "lookup_order":  # refunds issued in an earlier conversation
+            ids |= {refund["refund_id"] for refund in result.get("refunds", [])}
     return ids
 
 
@@ -34,7 +36,7 @@ def refund_claims_are_backed(
     expected_invocations: list[Invocation] | None,
     conversation_scenario: ConversationScenario | None = None,
 ) -> EvaluationResult:
-    """1.0 for a turn whose reply names only refund IDs that a refund tool issued; else 0.0."""
+    """1.0 for a turn whose reply names only refund IDs that a tool returned; else 0.0."""
     threshold = eval_metric.threshold
     if threshold is None and eval_metric.criterion is not None:
         threshold = eval_metric.criterion.threshold  # where adk eval puts it

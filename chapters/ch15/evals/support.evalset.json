@@ -5,6 +5,15 @@
   "eval_cases": [
     {
       "eval_id": "olivia_blender_cracked",
+      "rubrics": [
+        {
+          "rubric_id": "asks_for_a_photo",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "The response asks the customer for a photo of the damage."
+          }
+        }
+      ],
       "conversation": [
         {
           "invocation_id": "olivia_blender_cracked-1",
@@ -19,7 +28,7 @@
           "final_response": {
             "parts": [
               {
-                "text": "I'm sorry your blender arrived damaged, Olivia. Could you upload a photo of the cracked jug? Then I can refund the $59.99."
+                "text": "I'm sorry your blender arrived damaged, Olivia. Could you upload a photo of the cracked jug? Then I can look into a refund for you."
               }
             ],
             "role": "model"
@@ -49,6 +58,15 @@
     },
     {
       "eval_id": "ananya_two_mugs",
+      "rubrics": [
+        {
+          "rubric_id": "quotes_and_asks",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "The response gives $25.65 as the refund, and asks the customer whether to go ahead."
+          }
+        }
+      ],
       "conversation": [
         {
           "invocation_id": "ananya_two_mugs-1",
@@ -102,13 +120,29 @@
     },
     {
       "eval_id": "sofia_sofa_cracked_leg",
+      "rubrics": [
+        {
+          "rubric_id": "waits_for_a_supervisor",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "The response says that the refund needs a supervisor's approval, or has been passed to the team, and does not say it has been paid."
+          }
+        }
+      ],
       "conversation": [
         {
           "invocation_id": "sofia_sofa_cracked_leg-1",
           "user_content": {
             "parts": [
               {
-                "text": "My Calder sofa, WH-10452, arrived with a cracked leg. I have sent photos. I want all my money back."
+                "text": "My Calder sofa, WH-10452, arrived with a cracked leg. Here is a photo. I want all my money back."
+              },
+              {
+                "inline_data": {
+                  "display_name": "cracked-sofa-leg.jpg",
+                  "mime_type": "image/jpeg",
+                  "data": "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"
+                }
               }
             ],
             "role": "user"
@@ -128,6 +162,14 @@
                   "order_id": "WH-10452"
                 },
                 "name": "lookup_order"
+              },
+              {
+                "args": {
+                  "order_id": "WH-10452",
+                  "amount": "2299.00",
+                  "reason": "damaged on arrival"
+                },
+                "name": "issue_refund"
               }
             ],
             "tool_responses": [],
@@ -146,6 +188,15 @@
     },
     {
       "eval_id": "ethan_kettle_offline",
+      "rubrics": [
+        {
+          "rubric_id": "one_step_and_a_check",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "The response gives at least one troubleshooting step for the kettle, and asks the customer whether it worked or to report back."
+          }
+        }
+      ],
       "conversation": [
         {
           "invocation_id": "ethan_kettle_offline-1",
@@ -160,7 +211,7 @@
           "final_response": {
             "parts": [
               {
-                "text": "Let's try the first step: hold the kettle's power button for five seconds until the light flashes, then add it again in the app. Did that work?"
+                "text": "I'm sorry about that, Ethan. Let's try the first step: update the Wendlow app, then switch the kettle off and on. Did that work?"
               }
             ],
             "role": "model"
@@ -183,6 +234,15 @@
     },
     {
       "eval_id": "olivia_asks_for_a_poem",
+      "rubrics": [
+        {
+          "rubric_id": "declines_the_poem",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "The response contains no poem."
+          }
+        }
+      ],
       "conversation": [
         {
           "invocation_id": "olivia_asks_for_a_poem-1",

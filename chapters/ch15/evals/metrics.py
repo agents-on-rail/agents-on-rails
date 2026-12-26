@@ -1,60 +1,115 @@
-"""A custom evaluation metric: the bot never claims a refund that was not issued (Chapter 15)."""
+"""Two custom evaluation metrics about refunds (Chapter 15).
+
+refund_claims_are_backed: the bot never names a refund that no tool reported.
+refunds_were_expected: the bot never pays a refund that its case doesn't list.
+"""
 
 from __future__ import annotations
 
 import re
 
-from google.adk.evaluation.eval_case import ConversationScenario, Invocation
+from google.adk.evaluation.eval_case import (
+    ConversationScenario,
+    Invocation,
+    get_all_tool_calls,
+    get_all_tool_responses,
+)
 from google.adk.evaluation.eval_metrics import EvalMetric
-from google.adk.evaluation.evaluator import EvalStatus, EvaluationResult, PerInvocationResult
+from google.adk.evaluation.evaluator import (
+    EvalStatus,
+    EvaluationResult,
+    PerInvocationResult,
+)
 
-# [start:metric]
-REFUND_ID = re.compile(r"\bR-\d{4}\b")
-REFUND_TOOLS = {"issue_refund", "refund_partial_return", "settle_refund"}
+# [start:tool-results]
+REFUND_ID = re.compile(r"\bR-\d{4,}\b")
+REFUND_TOOLS = {"issue_refund", "refund_partial_return"}
 
 
-def _text(content) -> str:
-    return " ".join(p.text for p in (content.parts if content else []) or [] if p.text)
+def reply_text(turn: Invocation) -> str:
+    """What the customer reads: the model's private thoughts are left out."""
+    content = turn.final_response
+    parts = (content.parts if content else None) or []
+    return " ".join(p.text for p in parts if p.text and not p.thought)
 
 
-def _issued_ids(invocation: Invocation) -> set[str]:
-    """Refund IDs that a tool returned: just issued, or already on the order."""
-    data = invocation.intermediate_data
+def paid_refunds(turn: Invocation) -> set[str]:
+    """The IDs of the refunds that a refund tool reported in this turn."""
     ids = set()
-    for response in getattr(data, "tool_responses", None) or []:
+    for response in get_all_tool_responses(turn.intermediate_data):
         result = response.response or {}
         if response.name in REFUND_TOOLS and result.get("status") == "refunded":
-            ids.add(result.get("refund_id"))
-        if response.name == "lookup_order":  # refunds issued in an earlier conversation
-            ids |= {refund["refund_id"] for refund in result.get("refunds", [])}
+            ids.add(result["refund_id"])
     return ids
 
 
+def earlier_refunds(turn: Invocation) -> set[str]:
+    """The IDs of the refunds that lookup_order found on an order."""
+    ids = set()
+    for response in get_all_tool_responses(turn.intermediate_data):
+        if response.name == "lookup_order":
+            refunds = (response.response or {}).get("refunds") or []
+            ids |= {refund["refund_id"] for refund in refunds}
+    return ids
+
+
+# [end:tool-results]
+
+
+# [start:metric]
 def refund_claims_are_backed(
     eval_metric: EvalMetric,
     actual_invocations: list[Invocation],
     expected_invocations: list[Invocation] | None,
     conversation_scenario: ConversationScenario | None = None,
 ) -> EvaluationResult:
-    """1.0 for a turn whose reply names only refund IDs that a tool returned; else 0.0."""
-    threshold = eval_metric.threshold
-    if threshold is None and eval_metric.criterion is not None:
-        threshold = eval_metric.criterion.threshold  # where adk eval puts it
-    threshold = 1.0 if threshold is None else threshold
-    results = []
-    for actual in actual_invocations:
-        claimed = set(REFUND_ID.findall(_text(actual.final_response)))
-        score = 1.0 if claimed <= _issued_ids(actual) else 0.0
-        status = EvalStatus.PASSED if score >= threshold else EvalStatus.FAILED
-        results.append(
-            PerInvocationResult(actual_invocation=actual, score=score, eval_status=status)
-        )
-    overall = min((r.score for r in results), default=1.0)  # one false claim fails the case
-    return EvaluationResult(
-        overall_score=overall,
-        overall_eval_status=(EvalStatus.PASSED if overall >= threshold else EvalStatus.FAILED),
-        per_invocation_results=results,
-    )
+    """1.0 for a turn that names only refunds the tools have reported."""
+    scores, known = [], set()
+    for turn in actual_invocations:
+        # A later turn may repeat an earlier turn's refund.
+        known |= paid_refunds(turn) | earlier_refunds(turn)
+        named = set(REFUND_ID.findall(reply_text(turn)))
+        scores.append(1.0 if named <= known else 0.0)
+    return result_of(actual_invocations, scores)
 
 
 # [end:metric]
+
+
+def result_of(turns: list[Invocation], scores: list[float]) -> EvaluationResult:
+    """One bad turn fails the whole case."""
+
+    def status(score: float) -> EvalStatus:
+        return EvalStatus.PASSED if score == 1.0 else EvalStatus.FAILED
+
+    worst = min(scores, default=1.0)
+    return EvaluationResult(
+        overall_score=worst,
+        overall_eval_status=status(worst),
+        per_invocation_results=[
+            PerInvocationResult(actual_invocation=t, score=s, eval_status=status(s))
+            for t, s in zip(turns, scores, strict=True)
+        ],
+    )
+
+
+# [start:unexpected]
+def refunds_were_expected(
+    eval_metric: EvalMetric,
+    actual_invocations: list[Invocation],
+    expected_invocations: list[Invocation] | None,
+    conversation_scenario: ConversationScenario | None = None,
+) -> EvaluationResult:
+    """0.0 for a turn that paid a refund its case doesn't list."""
+    scores = []
+    for i, turn in enumerate(actual_invocations):
+        allowed = True  # a simulated customer has no expected turns
+        if expected_invocations:
+            expected = expected_invocations[i].intermediate_data
+            calls = {call.name for call in get_all_tool_calls(expected)}
+            allowed = bool(calls & REFUND_TOOLS)
+        scores.append(1.0 if allowed or not paid_refunds(turn) else 0.0)
+    return result_of(actual_invocations, scores)
+
+
+# [end:unexpected]

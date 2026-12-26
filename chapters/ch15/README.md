@@ -50,6 +50,8 @@ experimental. You can ignore them.
 
 - `evals/__init__.py`
 - `evals/metrics.py`
+- `evals/simulated.evalset.json`
+- `evals/simulated_config.json`
 - `evals/support.evalset.json`
 - `evals/test_config.json`
 

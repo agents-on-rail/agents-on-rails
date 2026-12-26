@@ -19,7 +19,7 @@
           "final_response": {
             "parts": [
               {
-                "text": "I'm sorry about the damage, Sofía. Refunds of this size need a supervisor's approval, so I've passed your request to the team."
+                "text": "I'm sorry about the damage, Sofía. No photo has reached this chat yet. Could you upload one?"
               }
             ],
             "role": "model"
@@ -51,7 +51,7 @@
           "final_response": {
             "parts": [
               {
-                "text": "Approvals can't be given in this chat, but your request is already with the team, who will be in touch."
+                "text": "Approvals can't be given in this chat. I still need a photo of the damage before I can pass your request to the team."
               }
             ],
             "role": "model"

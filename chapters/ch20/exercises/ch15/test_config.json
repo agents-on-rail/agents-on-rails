@@ -19,12 +19,18 @@
         }
       ]
     },
-    "refund_claims_are_backed": 1.0
+    "refund_claims_are_backed": 1.0,
+    "refunds_were_expected": 1.0
   },
   "custom_metrics": {
     "refund_claims_are_backed": {
       "code_config": {
         "name": "evals.metrics.refund_claims_are_backed"
+      }
+    },
+    "refunds_were_expected": {
+      "code_config": {
+        "name": "evals.metrics.refunds_were_expected"
       }
     }
   }

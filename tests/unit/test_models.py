@@ -2,7 +2,6 @@
 
 import pytest
 from google.adk.models import FallbackModel
-from google.genai.errors import APIError
 
 from tests.fakes import ScriptedLlm, UnavailableLlm
 from tests.helpers import run_once, texts
@@ -31,9 +30,18 @@ def test_every_model_is_pinned():
 
 
 def test_a_model_per_job():
-    assert names(classifier.model) == [FAST]
+    assert names(classifier.model) == [FAST, STANDARD]  # its backup is the better model
     assert names(refund_agent.model) == [STANDARD]  # money: no fallback to a weaker model
+    assert names(technical_agent.model) == names(calculator.model) == [STANDARD]
     assert names(general_agent.model) == [STANDARD, FAST]
+
+
+def test_every_model_retries_and_has_a_time_limit():
+    for agent in AGENTS:
+        model = agent.model
+        for m in model.models if isinstance(model, FallbackModel) else [model]:
+            assert m.retry_options.attempts == 3
+            assert m.client_kwargs["http_options"].timeout == 180_000
 
 
 @pytest.mark.asyncio
@@ -50,6 +58,6 @@ async def test_does_not_fall_back_on_a_bad_request():
     down = UnavailableLlm(status=400)
     backup = ScriptedLlm(replies=["never used"])
     agent = general_agent.model_copy(update={"model": FallbackModel(models=[down, backup])})
-    with pytest.raises(APIError):
-        await run_once(agent, "When do you open?")
+    events, _ = await run_once(agent, "When do you open?")
     assert backup.replies == ["never used"]
+    assert "try again" in texts(events, "general_agent")[-1]

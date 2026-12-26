@@ -17,11 +17,18 @@ from google.genai import types
 
 from services import orders, payments
 
-from .policy import REFUND_LIMIT, to_cents
-from .tools import already_paid, quote_partial_return
+from .policy import REFUND_LIMIT, dollars, to_cents
+from .tools import already_paid, issue_problem, quote_partial_return, return_problem
 
 log = logging.getLogger(__name__)
 REFUND_TOOLS = {"issue_refund", "refund_partial_return"}
+UNREADABLE = {
+    "status": "error",
+    "message": (
+        "Nothing was refunded or passed on: the amount can't be read. Call the tool again "
+        'with digits and a point only, such as "2299.00".'
+    ),
+}
 
 
 # [start:refund-amount]
@@ -47,13 +54,40 @@ def refund_amount(tool_name: str, args: dict, tool_context: ToolContext) -> Deci
 # [end:refund-amount]
 
 
-def _paid_before(tool_name: str, args: dict, amount: Decimal, ctx: ToolContext) -> dict | None:
+def paid_before(tool_name: str, args: dict, amount: Any, ctx: ToolContext) -> dict | None:
     """The refund, if this very request has been paid already (Chapter 13)."""
     item = {}
     if tool_name == "refund_partial_return":  # as the tool itself writes it down
         item = {k: args.get(k) for k in ("sku", "quantity", "damaged")}
         item["sku"] = str(item["sku"]).strip().upper()
-    return already_paid(str(args.get("order_id")).strip().upper(), amount, item, ctx)
+    return already_paid(str(args.get("order_id")).strip().upper(), Decimal(amount), item, ctx)
+
+
+# [start:check-before-asking]
+async def check_before_asking(
+    tool: BaseTool,
+    args: dict,
+    tool_context: ToolContext,
+) -> dict | None:
+    """Before the guard: never ask a supervisor to approve what the tool would refuse."""
+    order_id, reason = args.get("order_id"), args.get("reason")
+    if tool.name not in REFUND_TOOLS:
+        return None
+    if orders.get_order_for(tool_context.user_id, order_id) is None:
+        return None  # not this customer's order: the tool refuses it
+    amount = refund_amount(tool.name, args, tool_context)
+    if amount is None:
+        return dict(UNREADABLE)
+    if payments.refunded_so_far(str(order_id)) + amount <= REFUND_LIMIT:
+        return None  # no supervisor needed: the tool makes the same checks itself
+    if paid_before(tool.name, args, amount, tool_context):
+        return None  # already paid: the guard says so
+    if tool.name == "issue_refund":
+        return await issue_problem(order_id, reason, tool_context)
+    return await return_problem(args.get("damaged"), reason, tool_context)
+
+
+# [end:check-before-asking]
 
 
 # [start:refund-guard]
@@ -70,7 +104,7 @@ def refund_limit_guard(
         return None  # not this customer's order: the tool refuses it
     amount = refund_amount(tool.name, args, tool_context)
     # A run that was cut off after paying, and resumed: don't count that refund twice.
-    if amount is not None and (paid := _paid_before(tool.name, args, amount, tool_context)):
+    if amount is not None and (paid := paid_before(tool.name, args, amount, tool_context)):
         return {"status": "refunded", **payments.receipt(paid)}
     # Small refunds add up, so count what this order has already had.
     earlier = payments.refunded_so_far(str(args.get("order_id")))
@@ -213,7 +247,7 @@ def sorry(events: list, run: str) -> str:
         for r in event.get_function_responses()
     ]
     done = [
-        f"Your refund of ${r['amount']} ({r['refund_id']}) is issued."
+        f"Your refund of {dollars(r['amount'])} ({r['refund_id']}) is issued."
         for r in results
         if r.get("status") == "refunded"
     ]

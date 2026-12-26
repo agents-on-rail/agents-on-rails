@@ -14,15 +14,20 @@ def create_ticket(
     summary: str,
     request: str = "",
     taken: list[str] | None = None,
+    run_id: str | None = None,
 ) -> dict:
     """Record a ticket and return it, with a new ID (T-0001, T-0002, ...).
 
     The log lives in memory, so it starts again when the program restarts; ADK Web,
     though, keeps sessions, and with them each customer's open tickets. `taken` is the
     IDs the customer already holds: numbering continues after the highest of them, so
-    no customer is given the same ticket ID twice.
+    no customer is given the same ticket ID twice. `run_id` names the run the ticket is for:
+    a run that is resumed (Chapter 13) updates its ticket instead of opening another.
     """
     global _last_number
+    if run_id and (earlier := next((t for t in TICKETS if t.get("run_id") == run_id), None)):
+        earlier["summary"] = summary[:500]
+        return earlier
     held = [int(t[2:]) for t in taken or [] if t.startswith("T-") and t[2:].isdigit()]
     _last_number = max([_last_number, *held]) + 1
     ticket = {
@@ -32,6 +37,7 @@ def create_ticket(
         "request": request[:500],
         "summary": summary[:500],
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        **({"run_id": run_id} if run_id else {}),
     }
     TICKETS.append(ticket)
     return ticket

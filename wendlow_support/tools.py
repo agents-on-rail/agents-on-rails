@@ -249,6 +249,40 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
 # [end:issue-refund]
 
 
+# [start:already-paid]
+def request_key(run_id: str, order_id: str, value: Decimal, item: dict) -> str:
+    """What makes two calls the same refund: the run, the order, and what is refunded."""
+    return f"{run_id}:{order_id}:{item or value}"
+
+
+def already_paid(
+    order_id: str, value: Decimal, item: dict, tool_context: ToolContext
+) -> dict | None:
+    """The refund that has already paid for this request, or None.
+
+    In this run, it's the same request again. In an earlier run of the conversation, it's a
+    payment nobody was told about: that run stopped before the tool's result was saved.
+    """
+    events = tool_context.session.events
+    told = {refund_id for event in events for refund_id in _refunds_told(event)}
+    for run_id in dict.fromkeys([tool_context.invocation_id, *(e.invocation_id for e in events)]):
+        refund = payments.find_refund(request_key(run_id, order_id, value, item))
+        if refund and (run_id == tool_context.invocation_id or refund["refund_id"] not in told):
+            return refund
+    return None
+
+
+def _refunds_told(event) -> list[str]:
+    """The IDs of refunds whose result was saved in this event."""
+    results = [r.response for r in event.get_function_responses()]
+    decision = event.actions.state_delta.get("last_refund_decision")  # Chapter 14
+    results.append((decision or {}).get("outcome"))
+    return [r["refund_id"] for r in results if isinstance(r, dict) and r.get("refund_id")]
+
+
+# [end:already-paid]
+
+
 # [start:pay]
 def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, **item) -> dict:
     """Every refund ends here: the checks on the order and the amount, then the payment.
@@ -262,9 +296,9 @@ def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, **i
         value = Decimal(amount).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         return {"status": "error", "message": f"'{amount}' is not an amount."}
-    # The same request in the same run is one refund, however often the tool runs.
-    request_id = f"{tool_context.invocation_id}:{order['order_id']}:{item or value}"
-    if earlier := payments.find_refund(request_id):
+    # The same request is one refund, however often the tool runs.
+    request_id = request_key(tool_context.invocation_id, order["order_id"], value, item)
+    if earlier := already_paid(order["order_id"], value, item, tool_context):
         return {"status": "refunded", **payments.receipt(earlier)}
     if item:  # a partial return: nobody can return more than they bought
         bought = next(i["qty"] for i in order["items"] if i["sku"] == item["sku"])

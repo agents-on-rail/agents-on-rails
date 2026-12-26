@@ -143,3 +143,13 @@ async def test_a_broken_mug_and_an_unwanted_one_are_two_refunds(monkeypatch):
     unwanted = await refund_partial_return(**MUG, reason="changed mind", tool_context=ctx)
     assert (broken["amount"], unwanted["amount"]) == ("13.50", "12.82")
     assert broken["refund_id"] != unwanted["refund_id"]
+
+
+@pytest.mark.asyncio
+async def test_another_spelling_of_the_item_code_is_the_same_item():
+    all_five = {**MUG, "sku": " pebble-mug", "quantity": 5, "reason": "changed mind"}
+    first = await refund_partial_return(**all_five, tool_context=Ctx("ananya", "e-1"))
+    assert first["status"] == "refunded"
+    one_more = {**MUG, "reason": "changed mind"}
+    again = await refund_partial_return(**one_more, tool_context=Ctx("ananya", "e-2"))
+    assert again["status"] == "error" and len(payments.REFUNDS) == 1

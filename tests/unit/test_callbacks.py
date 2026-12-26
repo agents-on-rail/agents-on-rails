@@ -11,7 +11,12 @@ from tests.helpers import run_once
 from tests.unit.test_routing import bot
 from wendlow_support.agent import root_agent
 from wendlow_support.agents import refund_agent
-from wendlow_support.callbacks import CARD, count_model_calls, refund_limit_guard
+from wendlow_support.callbacks import (
+    CARD,
+    check_before_asking,
+    count_model_calls,
+    refund_limit_guard,
+)
 
 
 def agent_that_refunds(order_id, amount):
@@ -51,8 +56,9 @@ async def test_large_refund_is_blocked_and_nothing_is_paid():
 async def test_unreadable_amount_fails_closed():
     before = len(payments.REFUNDS)
     agent, _ = agent_that_refunds("WH-10452", "two thousand")
-    events, _ = await run_once(agent, "Refund", user_id="sofia")
-    assert last_tool_result(events)["status"] == "blocked"
+    events, session = await run_once(agent, "Refund", user_id="sofia")
+    assert last_tool_result(events)["status"] == "error"
+    assert "pending_refund" not in session.state  # nothing a supervisor could approve
     assert len(payments.REFUNDS) == before
 
 
@@ -125,11 +131,11 @@ def test_streamed_pieces_are_one_call():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("amount", ["1e999999999", "9" * 40, "500.01"])
-async def test_amounts_above_the_limit_are_blocked_however_large(amount):
+async def test_amounts_above_the_limit_are_not_paid_however_large(amount):
     before = len(payments.REFUNDS)
     agent, _ = agent_that_refunds("WH-10452", amount)
     events, _ = await run_once(agent, "Refund", user_id="sofia")
-    assert last_tool_result(events)["status"] == "blocked"
+    assert last_tool_result(events)["status"] == ("blocked" if amount == "500.01" else "error")
     assert len(payments.REFUNDS) == before
 
 
@@ -145,6 +151,6 @@ def test_every_agent_that_can_refund_has_the_guard():
     for node in root_agent.graph.nodes:
         tools = [getattr(t, "__name__", getattr(t, "name", "")) for t in getattr(node, "tools", [])]
         if "issue_refund" in tools:
-            assert node.before_tool_callback is refund_limit_guard
+            assert node.before_tool_callback == [check_before_asking, refund_limit_guard]
             checked += 1
     assert checked == 1

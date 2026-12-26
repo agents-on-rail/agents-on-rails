@@ -64,7 +64,9 @@ def lookup_order(order_id: str, tool_context: ToolContext) -> dict:
     Returns:
         A dict with "status" ("found" or "not_found") and, when found, the
         order: items, prices in US dollars, delivery date and status. "paid"
-        is the total after any discount.
+        is the total after any discount. "refunds" lists the refunds already
+        issued on this order: if the customer asks for one of them again, tell
+        them it is issued, with its ID, and do not refund it a second time.
     """
     # Read as the customer would see it: someone else's order is "not found".
     order = orders.get_order_for(tool_context.user_id, order_id)
@@ -77,6 +79,7 @@ def lookup_order(order_id: str, tool_context: ToolContext) -> dict:
         "status": "found",
         "order": order,
         "paid": str(orders.order_total(order)),
+        "refunds": payments.refunds_on(order["order_id"]),
         "guidance": "For damage, ask for a photo before discussing a refund.",
     }
 

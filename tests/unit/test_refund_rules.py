@@ -1,5 +1,6 @@
 """Refund rules nobody can get around: by splitting, by a wrong flag, or by an odd amount."""
 
+from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
@@ -153,3 +154,75 @@ async def test_another_spelling_of_the_item_code_is_the_same_item():
     one_more = {**MUG, "reason": "changed mind"}
     again = await refund_partial_return(**one_more, tool_context=Ctx("ananya", "e-2"))
     assert again["status"] == "error" and len(payments.REFUNDS) == 1
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "changed my mind, nothing is missing",
+        "not the wrong item, changed my mind",
+        "I ordered the wrong item myself",
+        "wrong size",
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_reason_that_is_not_our_mistake_pays_nothing_and_asks_for_no_photo(reason):
+    result = await issue_refund("WH-10399", "67.50", reason, Ctx("ananya"))
+    assert result["status"] == "error" and "refund_partial_return" in result["message"]
+    assert payments.REFUNDS == []
+
+
+@pytest.mark.asyncio
+async def test_our_mistake_is_refunded_in_full_without_a_photo():
+    reason = "wrong item, and I no longer want it"
+    result = await issue_refund("WH-10399", "27.00", reason, Ctx("ananya"))
+    assert (result["status"], result["amount"]) == ("refunded", "27.00")
+
+
+@pytest.mark.asyncio
+async def test_a_damaged_item_is_never_charged_the_fee():
+    ctx = Ctx("ananya", photo=True)
+    result = await refund_partial_return(**MUG, reason="arrived broken", tool_context=ctx)
+    assert result["status"] == "error" and payments.REFUNDS == []
+
+
+@pytest.mark.asyncio
+async def test_an_order_on_its_way_cannot_be_returned(monkeypatch):
+    order = {**orders.ORDERS["WH-10399"], "status": "in transit", "delivered_days_ago": -3}
+    monkeypatch.setitem(orders.ORDERS, "WH-10399", order)
+    result = await refund_partial_return(**MUG, reason="changed mind", tool_context=Ctx("ananya"))
+    assert result["status"] == "error" and "Not delivered" in result["message"]
+
+
+SOFA = {"order_id": "WH-10452", "sku": "CALDER-SOFA-3", "quantity": 1, "damaged": False}
+
+
+@pytest.mark.parametrize(
+    ("change", "earlier"), [({"damaged": "false"}, 0), ({}, "2184.05"), ({"quantity": 9}, "600")]
+)
+@pytest.mark.asyncio
+async def test_nobody_is_asked_to_approve_what_cannot_be_paid(change, earlier):
+    if earlier:
+        payments.send_refund("WH-10452", Decimal(earlier), "changed mind", "before")
+    ctx = Ctx("sofia")
+    call = {**SOFA, **change, "reason": "changed mind"}
+    result = await guarded(refund_partial_return, call, ctx)
+    assert result["status"] == "error" and "pending_refund" not in ctx.state
+
+
+@pytest.mark.asyncio
+async def test_more_than_the_order_cost_goes_to_nobody():
+    ctx = Ctx("ananya")
+    args = {"order_id": "WH-10399", "amount": "5000", "reason": "wrong item"}
+    assert (await guarded(issue_refund, args, ctx))["status"] == "error"
+    assert "pending_refund" not in ctx.state
+
+
+@pytest.mark.asyncio
+async def test_two_items_with_the_same_refund_are_two_refunds(monkeypatch):
+    items = [{"sku": s, "name": s, "qty": 1, "price": "15.00"} for s in ("PEBBLE-MUG", "BOWL")]
+    monkeypatch.setitem(orders.ORDERS, "WH-10399", {**orders.ORDERS["WH-10399"], "items": items})
+    ctx = Ctx("ananya")  # one message, so one run
+    for sku in ("PEBBLE-MUG", "BOWL"):
+        await refund_partial_return(**{**MUG, "sku": sku}, reason="changed mind", tool_context=ctx)
+    assert [r["sku"] for r in payments.REFUNDS] == ["PEBBLE-MUG", "BOWL"]

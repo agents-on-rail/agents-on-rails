@@ -49,6 +49,7 @@ experimental. You can ignore them.
 ## What changed since `ch16`
 
 - `deploy/README.md`
+- `deploy/ask.py`
 - `deploy/cloud_run.sh`
 - `wendlow_support/client.py`
 - `wendlow_support/requirements.txt`

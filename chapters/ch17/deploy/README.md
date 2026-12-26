@@ -4,12 +4,15 @@ These steps take you from a fresh Ubuntu window to Wendlow Home's support bot an
 Cloud Run, and back to nothing left running. Do them in order. Every step says where you
 are, what to type, and what you should see. Allow about an hour, most of it waiting.
 
-**It costs money.** The bot calls Gemini on Agent Platform, and the database bills every
-hour it exists, even when nobody uses it. Do all the steps, including **step 14 (clean up)**,
-on the same day. Before you start, you need:
+**No Google Cloud project yet?** Do Appendix B, Sections B.5 (a project with billing) and B.7
+(a budget), first. Then come back.
 
-- **A Google Cloud project with billing**, and nothing else in it. Make one as in
-  Appendix B, Section B.5, or with step 3 below.
+**It costs money.** The database bills every hour it exists, even when nobody uses it: about
+$0.40 a day in London in December 2026. Each message costs a few cents for Gemini on Agent
+Platform, and a free trial may not pay for that part (Appendix B, Section B.5). Do all the
+steps, including **step 14 (clean up)**, on the same day. Before you start, you need:
+
+- **A Google Cloud project with billing**, and nothing else in it (Appendix B, Section B.5).
 - **A budget with alerts** on its billing account (Appendix B, Section B.7). Alerts don't stop
   spending, so clean up anyway.
 - **The companion code**, set up as in Chapter 2, in `~/agents-on-rails`.
@@ -70,9 +73,9 @@ Two locations, on purpose:
 
 - **`WENDLOW_REGION`** is where the bot, its database and its bucket live: London.
 - **`GOOGLE_CLOUD_LOCATION`** is where the bot calls Gemini: `eu`, Agent Platform's EU
-  multi-region. Neither of the bot's models, Gemini 3.8 Flash and Gemini 3.5 Flash-Lite, is
-  offered in `europe-west2` itself, only in `global`, `us` and `eu` [2][3]. With `eu`, every
-  model call is still processed in the EU.
+  *multi-region*, a group of regions in the EU. Neither of the bot's models, Gemini 3.8 Flash
+  and Gemini 3.5 Flash-Lite, is offered in London, or in any other single European region
+  [2][3]. With `eu`, every model call is processed in the EU.
 
 These variables last only as long as this window. If you close it, see
 [Coming back in a new window](#coming-back-in-a-new-window).
@@ -93,34 +96,23 @@ It asks a few questions. Answer them like this:
 2. **Pick cloud project to use.** Type the number next to your project ID, and press Enter.
 3. **Default Compute Region and Zone?** If it asks, type `n`. Nothing here needs one.
 
-**If you've used gcloud before**, check which account is signed in:
+**If you've used gcloud before**, for work, say, keep the book apart from it. A gcloud
+*configuration* holds one account and one project. Make a new one, and use it in this window only:
 
 ```bash
-gcloud auth list
+gcloud config configurations create agents-on-rails --no-activate
+export CLOUDSDK_ACTIVE_CONFIG_NAME=agents-on-rails
+gcloud auth login --no-launch-browser
 ```
 
-The active account has a `*` next to it. If it isn't the one that owns the project, run
-`gcloud auth login --no-launch-browser`, and sign in as in question 1 above. Then, either way,
-make sure gcloud uses your project:
+Sign in as in question 1 above, with the account that owns the project. Your other windows, and
+your work project, stay as they were. Then, either way, make sure gcloud uses your project:
 
 ```bash
 gcloud config set project "$PROJECT_ID"
 ```
 
 *You should see* `Updated property [core/project].`
-
-**If you haven't made a project yet**, make one now, then run the `gcloud config set project`
-command above. The ID must be 6 to 30 characters, lowercase letters, digits and hyphens,
-start with a letter, and be unused by anyone else in the world:
-
-```bash
-gcloud projects create "$PROJECT_ID" --name="Agents on Rails"
-gcloud billing accounts list
-gcloud billing projects link "$PROJECT_ID" --billing-account=BILLING_ACCOUNT_ID
-```
-
-Put the `ACCOUNT_ID` that `gcloud billing accounts list` prints in place of
-`BILLING_ACCOUNT_ID`. Then set the budget (Appendix B, Section B.7) before you go on.
 
 ## 4. Check the project, the account and billing
 
@@ -143,8 +135,8 @@ gcloud billing projects describe "$PROJECT_ID" --format="value(billingEnabled)"
 ```
 
 prints `True`. If it asks to enable `cloudbilling.googleapis.com`, type `y`. If it prints
-`False`, the project has no billing account: link one (step 3), because the next step fails
-without it.
+`False`, the project has no billing account: link one in the console, under **Billing**, because
+the next step fails without it.
 
 ## 5. Enable the APIs
 
@@ -232,15 +224,15 @@ second line again. ADK's own guide names an older role, `roles/cloudbuild.builds
 
 *Where:* the same window and folder. Sessions live in PostgreSQL on Cloud SQL, on its
 smallest machine. `--edition=enterprise` matters: without it, PostgreSQL 16 defaults to the
-Enterprise Plus edition, which has no small machines and costs far more [8].
+Enterprise Plus edition, which has no small machines and costs far more [8]. **This command
+starts the charges:** from then on, the database costs money every hour, until step 14.
 
 ```bash
 gcloud sql instances create "$SQL_INSTANCE" --database-version=POSTGRES_16 --edition=enterprise --tier=db-f1-micro --region="$WENDLOW_REGION"
 ```
 
 This takes 5 to 10 minutes. *You should see* a table ending with your instance's name and
-`RUNNABLE`. From now on, the database costs money every hour, until step 14. Then create the
-database, a password, and the user the bot signs in as:
+`RUNNABLE`. Then create the database, a password, and the user the bot signs in as:
 
 ```bash
 gcloud sql databases create wendlow --instance="$SQL_INSTANCE"
@@ -286,21 +278,25 @@ bucket name is taken, change `BUCKET` in step 2 and run both lines again.
 ```bash
 export WENDLOW_SESSION_URI="postgresql+asyncpg://wendlow@/wendlow?host=/cloudsql/$WENDLOW_SQL_CONNECTION"
 export WENDLOW_ARTIFACT_URI="gs://$BUCKET"
+echo "$WENDLOW_SESSION_URI"
 ```
+
+*You should see* one line that starts with `postgresql+asyncpg://wendlow@/`, from the `echo`.
 
 - **`postgresql+asyncpg://`**, not `postgresql://`. ADK's session store is asynchronous, and
   `+asyncpg` names the asynchronous driver that `wendlow_support/requirements.txt` installs.
   A plain `postgresql://` address names a synchronous driver, and the bot stops with
   `Database related module not found`.
-- **`@/wendlow?host=/cloudsql/...`** means database `wendlow`, reached through the Unix socket
-  that Cloud Run opens for the instance [5].
+- **`@/wendlow?host=/cloudsql/...`** means database `wendlow`, reached through a Unix
+  socket, a special file that Cloud Run opens for the instance [5].
 
 There's no password in the address, on purpose. `adk deploy` writes the address into the
 container image, where anyone who can read the image could read it. Instead, the script gives
 the service the secret from step 8 as `PGPASSWORD`, the variable the database driver looks in
-when an address has no password. Cloud Run fetches it when the service starts [9]. The script
-stops if it finds a password in the address. At work, IAM database authentication goes one
-step further, with no password at all.
+when an address has no password. Cloud Run fetches it when the service starts, and the script
+names version 1 of the secret, as Google recommends for a variable [9]. The script stops if it
+finds a password in the address. At work, you can go one step further, with *IAM database
+authentication*: the bot signs in to the database as its service account, with no password.
 
 **Memory is optional.** Without a third address, the deployed bot keeps its long-term memory
 (Chapter 8) in the container, and loses it whenever Cloud Run starts a new one. To keep it, set
@@ -311,7 +307,8 @@ Bank isn't covered here, and it's billed separately.
 ## 11. Deploy
 
 *Where:* the same window, in `~/agents-on-rails/chapters/ch17`, with `(.venv)` at the start
-of the prompt. The script stops with a message naming any variable that's missing:
+of the prompt. The script stops with a message if a variable is missing, or if the bot's folder
+holds a `.env` file, because its key would go into the image:
 
 ```bash
 sh deploy/cloud_run.sh
@@ -327,6 +324,11 @@ it asks to enable an API, such as `sql-component.googleapis.com`, type `y`, and 
 Service URL: https://wendlow-support-...europe-west2.run.app
 ```
 
+**Not for real customers yet.** The orders, payments and tickets in `services/` are the book's
+pretend systems, and they live in each container's memory. When Cloud Run replaces a container,
+or starts a second one, the new one has forgotten every refund. No money moves here, so that's
+fine for a test. A real bot asks the company's own systems.
+
 ## 12. Talk to the deployed bot
 
 *Where:* the same window and folder. The service only accepts callers with permission, so
@@ -335,7 +337,8 @@ serves:
 
 ```bash
 export SERVICE_URL=$(gcloud run services describe wendlow-support --region="$WENDLOW_REGION" --format="value(status.url)")
-curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$SERVICE_URL/list-apps"; echo
+curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" \
+    "$SERVICE_URL/list-apps"; echo
 ```
 
 *You should see* `["wendlow_support"]`. If you open the service's address in your browser
@@ -344,19 +347,32 @@ no identity token, so the service turns it away, as it would turn away anyone on
 internet.
 
 `list-apps` proves the service is up, but not yet that it can reach its database and Gemini,
-so send it a message as Olivia, about her cracked blender jug. The first line creates a
-session in Cloud SQL, and the second sends the message:
+so send it a message as Olivia, about her cracked blender jug. `deploy/ask.py` creates a
+session in Cloud SQL, sends the message, and prints the reply:
 
 ```bash
-SESSION_ID=$(curl -s -X POST -H "Authorization: Bearer $(gcloud auth print-identity-token)" -H "Content-Type: application/json" -d '{}' "$SERVICE_URL/apps/wendlow_support/users/olivia/sessions" | python3 -c "import json, sys; print(json.load(sys.stdin)['id'])")
-curl -s -X POST -H "Authorization: Bearer $(gcloud auth print-identity-token)" -H "Content-Type: application/json" -d "{\"appName\": \"wendlow_support\", \"userId\": \"olivia\", \"sessionId\": \"$SESSION_ID\", \"newMessage\": {\"role\": \"user\", \"parts\": [{\"text\": \"My Harlow blender from order WH-10417 arrived with a cracked jug.\"}]}}" "$SERVICE_URL/run" | python3 -c "import json, sys; print([p['text'] for e in json.load(sys.stdin) for p in (e.get('content') or {}).get('parts', []) if p.get('text') and not p.get('thought')][-1])"
+python deploy/ask.py olivia "My Harlow blender from order WH-10417 arrived with a cracked jug."
 ```
 
-*You should see* the bot ask Olivia for a photo of the cracked jug, because the refund agent
-looked up her order and needs evidence before it refunds anything (Chapter 9). The service
-returns every event of the turn: the classifier's label, tool calls, approvals, the model's
-thoughts and the reply. The `python3` part prints only the last reply, the way `client.py`
-filters them (Chapter 13).
+The first reply can take up to a minute. *You should see* the bot ask Olivia for a photo of the
+jug, because the refund agent looked up her order and needs evidence before it refunds anything
+(Chapter 9). The last line it prints starts with `export SESSION_ID=`. Copy that part, run it, and
+send the photo in the same conversation:
+
+```bash
+python deploy/ask.py olivia "Here's the photo." ../../samples/cracked-jug.jpg
+```
+
+*You should see* the bot confirm a refund of $59.99, or ask one more question first. The photo is
+in your bucket now:
+
+```bash
+gcloud storage ls --recursive "gs://$BUCKET"
+```
+
+To start a new conversation, run `unset SESSION_ID`. The service returns every event of the turn:
+the classifier's label, tool calls, approvals, the model's thoughts and the reply. `ask.py` prints
+only the last reply, a rough version of what `client.py` does (Chapter 13).
 
 A general question goes to a different specialist. "Where is my order WH-10417?" goes to the
 general agent, which has no order tools, so it offers to pass Olivia to the support team.
@@ -372,8 +388,8 @@ bot sends traces, metrics and logs to Google Cloud (`--otel_to_cloud`, Chapter 1
   (`https://console.cloud.google.com/traces/explorer`). Each message is one trace. Click
   the latest one: its spans are `invoke_workflow`, then `invoke_agent` for the classifier and
   the refund agent, `generate_content` for each model call, and `execute_tool` for
-  `lookup_order`, with how long each took. Customers' words aren't in them, because the
-  script sets `ADK_CAPTURE_MESSAGE_CONTENT_IN_SPANS=false`.
+  `lookup_order`, with how long each took. The bot's own steps are there too, as
+  `invoke_node`. Customers' words shouldn't be in them, because content capture is off.
 - **Metrics.** Open **Metrics explorer**
   (`https://console.cloud.google.com/monitoring/metrics-explorer`), click **Select a
   metric**, and type `gen_ai.invoke_agent`. Choose `gen_ai.invoke_agent.tool_calls`, for
@@ -382,7 +398,45 @@ bot sends traces, metrics and logs to Google Cloud (`--otel_to_cloud`, Chapter 1
   format.
 - **Logs.** Open **Logs explorer** (`https://console.cloud.google.com/logs/query`), and run
   the query `resource.type="cloud_run_revision" resource.labels.service_name="wendlow-support"`.
-  Or read the latest lines in the Ubuntu window, as in step 13.
+  Or read the latest lines in the Ubuntu window, as in step 13. The user ID, `olivia`, is part of
+  the address in the request lines, and the names of uploaded files are logged. Error messages can
+  quote a customer's text, so read them with care.
+
+## 12b. Stop the bot, and go back a version
+
+*Where:* the same window and folder. **To pause every agent** (Chapter 16's emergency stop),
+set its switch on the service. It takes less than a minute:
+
+```bash
+gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
+    --update-env-vars WENDLOW_AGENTS_PAUSED=1
+python deploy/ask.py olivia "Hello"
+```
+
+*You should see* the message that the assistant is paused. The switch stays on, even after
+another deployment, until you remove it:
+
+```bash
+gcloud run services update wendlow-support --region="$WENDLOW_REGION" \
+    --remove-env-vars WENDLOW_AGENTS_PAUSED
+```
+
+**To go back to an earlier version**, list the service's *revisions*. Each deployment, and each
+change of a setting, makes a new one, and the old ones stay:
+
+```bash
+gcloud run revisions list --service=wendlow-support --region="$WENDLOW_REGION"
+```
+
+Then send all the traffic to the one you choose, with its name in place of `REVISION`:
+
+```bash
+gcloud run services update-traffic wendlow-support --region="$WENDLOW_REGION" \
+    --to-revisions=REVISION=100
+```
+
+This changes the code and its settings, not the saved conversations. From now on, new deployments
+get no traffic until you run the same command with `--to-latest` in place of `--to-revisions=...`.
 
 ## 13. If something goes wrong
 
@@ -396,11 +450,14 @@ gcloud run services logs read wendlow-support --region="$WENDLOW_REGION" --limit
 | --- | --- |
 | `set WENDLOW_...` when you run the script | That variable isn't set in this window. Run its step again, or see [Coming back in a new window](#coming-back-in-a-new-window). |
 | `PERMISSION_DENIED` while building | Cloud Build's account lacks its role. Run step 7 again, wait two minutes, and deploy again. |
-| `403` or `401` from `curl` | The token is missing or expired. Run the `curl` command again; it fetches a new token each time. |
+| `403` or `401` | The token is missing or expired. Run the command again; it fetches a new token each time. If it's still `403`, your account needs the Cloud Run Invoker role on the service. |
+| `error 504` from `ask.py` | The run took longer than five minutes, Cloud Run's limit for one request. Gemini may be busy: look for `429` in the logs. Wait a few minutes, and start a new conversation. |
+| `error 500` from `ask.py`, or no reply | The bot failed. Read the logs with the command above, and look for the last line that names an error. |
+| `move wendlow_support/.env out` when you run the script | That file would go into the image, key and all. Move it to `~/agents-on-rails/.env`, or delete it if you have a copy. |
 | `Database related module not found` or `No module named 'sqlalchemy'` in the logs | Check that `echo "$WENDLOW_SESSION_URI"` starts with `postgresql+asyncpg://` (step 10), and that `wendlow_support/requirements.txt` exists. Then deploy again. |
 | `connection refused` or `No such file or directory` near `/cloudsql/` | The service isn't connected to the instance. Check `echo "$WENDLOW_SQL_CONNECTION"` prints the connection name (step 8), and deploy again. |
 | `password authentication failed` in the logs | The secret and the database user have different passwords. Run `gcloud sql users set-password wendlow --instance="$SQL_INSTANCE" --password="$(cat ~/.wendlow-db-password)"`, and deploy again. |
-| `Permission denied on secret` when deploying | The bot's account can't read the password. Run the second command under "Secret Manager" in step 8, wait a minute, and deploy again. |
+| `Permission denied on secret` when deploying | The bot's account can't read the password. Run the `gcloud secrets add-iam-policy-binding` command in step 8 again, wait a minute, and deploy again. |
 | `404` and `models/gemini-...` in the logs | Gemini isn't offered where the bot calls it. Check `GOOGLE_CLOUD_LOCATION` is `eu` (step 2), and deploy again. |
 
 ## 14. Clean up
@@ -412,28 +469,51 @@ project, which stops billing for everything in it:
 gcloud projects delete "$PROJECT_ID"
 ```
 
-Type `Y` when asked. **To keep the project**, delete what these steps created instead, the
-database first, because it costs the most while idle:
+Type `Y` when asked. *You should see* `Deleted [...]`. **To keep the project**, delete what these
+steps created instead, the database first, because it costs the most while idle:
 
 ```bash
 gcloud sql instances delete "$SQL_INSTANCE" --quiet
 gcloud run services delete wendlow-support --region="$WENDLOW_REGION" --quiet
 gcloud storage rm --recursive "gs://$BUCKET"
-gcloud storage rm --recursive "gs://${PROJECT_ID}_cloudbuild"
+gcloud storage rm --recursive "gs://run-sources-${PROJECT_ID}-${WENDLOW_REGION}"
 gcloud artifacts repositories delete cloud-run-source-deploy --location="$WENDLOW_REGION" --quiet
 gcloud secrets delete wendlow-db-password --quiet
+for role in aiplatform.user cloudsql.client telemetry.writer; do
+  gcloud projects remove-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$SA_EMAIL" --role="roles/$role" --condition=None --format=none
+done
+gcloud projects remove-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${PROJECT_NUMBER}-compute@developer.gserviceaccount.com" --role=roles/run.builder --condition=None --format=none
 gcloud iam service-accounts delete "$SA_EMAIL" --quiet
-rm -f ~/.wendlow-db-password
 ```
 
-The `_cloudbuild` bucket holds the source that Cloud Build uploaded. If a line says something
-isn't found, it was never created, so move on. Check the billing report a day later to confirm
-that costs have stopped (Appendix B, Section B.8).
+The `run-sources-...` bucket holds the source that gcloud uploaded for Cloud Build. **Then check
+that nothing is left:**
+
+```bash
+gcloud sql instances list
+gcloud run services list
+gcloud storage buckets list --format="value(name)"
+gcloud artifacts repositories list
+gcloud secrets list
+```
+
+*You should see* `Listed 0 items.` or nothing for each one. If a bucket is still there, look at
+its name, and delete it as above if it's one of these. The logs, traces and metrics stay until
+their retention ends, and the APIs stay enabled. Neither costs anything while nothing runs.
+
+**Either way**, delete the password from your computer, and check the billing report a day later
+to confirm that costs have stopped (Appendix B, Section B.8):
+
+```bash
+rm -f ~/.wendlow-db-password
+```
 
 ## Coming back in a new window
 
 Variables don't survive closing the Ubuntu window. Nothing in the cloud is lost. In a new
-window, run step 2, then these lines, which only read what already exists:
+window, run step 2. If you made a gcloud configuration in step 3, run its `export` line again.
+The same goes for a `BUCKET` you changed, and a `WENDLOW_MEMORY_URI` you set. Then run these
+lines, which only read what already exists:
 
 ```bash
 export PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format="value(projectNumber)")
@@ -445,11 +525,11 @@ export SERVICE_URL=$(gcloud run services describe wendlow-support --region="$WEN
 
 ## References
 
-[1] Google Cloud, "Install the gcloud CLI". https://docs.cloud.google.com/sdk/docs/install-sdk (accessed 17 December 2026)
+[1] Google Cloud, "Quickstart: Install the Google Cloud CLI". https://docs.cloud.google.com/sdk/docs/install-sdk (accessed 17 December 2026)
 
-[2] Google Cloud, "Gemini 3.5 Flash-Lite". https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-5-flash-lite (accessed 24 December 2026)
+[2] Google Cloud, "Gemini 3.5 Flash-Lite". https://docs.cloud.google.com/gemini/platform/models/gemini/3-5-flash-lite (accessed 26 December 2026)
 
-[3] Google Cloud, "Gemini 3.8 Flash". https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/3-8-flash (accessed 24 December 2026)
+[3] Google Cloud, "Gemini 3.8 Flash". https://docs.cloud.google.com/gemini/platform/models/gemini/3-8-flash (accessed 26 December 2026)
 
 [4] Google Cloud, "Deploy services from source code". https://docs.cloud.google.com/run/docs/deploying-source-code (accessed 17 December 2026)
 

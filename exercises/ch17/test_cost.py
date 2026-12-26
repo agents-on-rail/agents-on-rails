@@ -16,3 +16,9 @@ def test_classifier_is_a_small_share_of_the_bill():
     classifier_only = monthly_cost([classify], 30_000, PRICES)
     assert total == Decimal("163.32")
     assert classifier_only == Decimal("1.32")
+
+
+def test_half_a_cent_rounds_up_and_averages_may_have_decimals():
+    usage = Usage("fast", Decimal("50000"), 0)
+    assert monthly_cost([usage], 1, PRICES) == Decimal("0.01")
+    assert monthly_cost([Usage("fast", Decimal("412.5"), 0)], 1_000, PRICES) == Decimal("0.04")

@@ -30,31 +30,30 @@ log = logging.getLogger(__name__)
 
 # [start:runner]
 def service_uri(name: str) -> str:
-    """Where a service keeps its data, from the environment; in memory if not set."""
-    return os.environ.get(name, "memory://")
+    """Where a service keeps its data: from the environment, or in memory."""
+    return os.environ.get(name, "").strip() or "memory://"
 
 
 def make_runner() -> Runner:
-    """One Runner for the whole service, with services chosen by URI (Chapter 17).
-
-    For example: WENDLOW_SESSION_URI=postgresql+asyncpg://..., WENDLOW_ARTIFACT_URI=gs://bucket,
-    WENDLOW_MEMORY_URI=agentengine://... Locally, nothing needs setting.
-    """
+    """One Runner for the whole service, its services chosen by URI (Ch 17)."""
     services = get_service_registry()
     session_uri = service_uri("WENDLOW_SESSION_URI")
-    # The registry knows postgresql:// but not postgresql+asyncpg://, and returns None for a
-    # scheme it doesn't know. adk web and Cloud Run then use a database, so we do the same.
     sessions = services.create_session_service(session_uri)
-    if sessions is None:
-        # Imported here: it needs sqlalchemy, which only the deployed image installs.
-        from google.adk.sessions.database_session_service import DatabaseSessionService
+    if sessions is None:  # not in ADK's list, such as postgresql+asyncpg://
+        # Imported here: it needs sqlalchemy, which only the deployed image has.
+        from google.adk.sessions import DatabaseSessionService
 
         sessions = DatabaseSessionService(db_url=session_uri)
+    files = services.create_artifact_service(service_uri("WENDLOW_ARTIFACT_URI"))
+    memory = services.create_memory_service(service_uri("WENDLOW_MEMORY_URI"))
+    for name, service in (("ARTIFACT", files), ("MEMORY", memory)):
+        if service is None:  # a mistyped address: stop, and don't print it
+            raise ValueError(f"WENDLOW_{name}_URI isn't an address ADK knows")
     return Runner(
         app=app,
         session_service=sessions,
-        artifact_service=services.create_artifact_service(service_uri("WENDLOW_ARTIFACT_URI")),
-        memory_service=services.create_memory_service(service_uri("WENDLOW_MEMORY_URI")),
+        artifact_service=files,
+        memory_service=memory,
     )
 
 

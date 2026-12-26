@@ -37,14 +37,21 @@
         "judge_model": "gemini-3.8-flash"
       }
     },
-    "refund_claims_are_backed": 1.0
+    "refund_claims_are_backed": 1.0,
+    "refunds_were_expected": 1.0
   },
   "custom_metrics": {
     "refund_claims_are_backed": {
       "code_config": {
         "name": "evals.metrics.refund_claims_are_backed"
       },
-      "description": "Every refund the bot says it issued was actually issued."
+      "description": "Every refund the bot names was reported by a tool."
+    },
+    "refunds_were_expected": {
+      "code_config": {
+        "name": "evals.metrics.refunds_were_expected"
+      },
+      "description": "No refund is paid on a turn whose case doesn't list one."
     }
   }
 }

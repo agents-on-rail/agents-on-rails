@@ -48,10 +48,14 @@ experimental. You can ignore them.
 
 ## What changed since `ch13`
 
+- `services/tickets.py`
 - `wendlow_support/agent.py`
+- `wendlow_support/agents.py`
 - `wendlow_support/approval.py`
 - `wendlow_support/callbacks.py`
 - `wendlow_support/client.py`
+- `wendlow_support/nodes.py`
+- `wendlow_support/policy.py`
 - `wendlow_support/tools.py`
 
 To see every change line by line, new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch13 ch14`

@@ -20,7 +20,7 @@ from pydantic import BaseModel
 ALLOWED_TOOLS = {
     "refund_agent": {
         "lookup_order", "get_refund_policy", "quote_partial_return", "refund_partial_return",
-        "calculator", "issue_refund", "load_artifacts",
+        "calculator", "issue_refund", "cancel_refund_request", "load_artifacts",
         "list_skills", "load_skill", "load_skill_resource",  # the skill toolset, no scripts
     },
     "technical_agent": {"search_faq", "lookup_order"},

@@ -230,8 +230,19 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
     Returns:
         A dict with "status" ("refunded", "needs_photo" or "error") and details.
     """
+    if problem := await issue_problem(order_id, reason, tool_context):
+        return problem
+    return _pay(order_id, amount, reason, tool_context)
+
+
+# [end:issue-refund]
+
+
+async def issue_problem(order_id: str, reason: str, tool_context: ToolContext) -> dict | None:
+    """What issue_refund checks before the amount: why it can't be refunded, or None."""
     if problem := _order_problem(order_id, tool_context):
         return problem
+    reason = str(reason or "")  # the model may send none
     if not (_mentions_damage(reason) or _our_mistake(reason)):
         return {
             "status": "error",
@@ -241,12 +252,8 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
             ),
         }
     if _needs_photo(reason, tool_context):
-        if problem := await _photo_problem(tool_context):
-            return problem
-    return _pay(order_id, amount, reason, tool_context)
-
-
-# [end:issue-refund]
+        return await _photo_problem(tool_context)
+    return None
 
 
 # [start:already-paid]
@@ -293,8 +300,8 @@ def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, **i
         return problem
     order = orders.get_order(order_id)
     try:
-        value = Decimal(amount).quantize(Decimal("0.01"))
-    except (InvalidOperation, ValueError):
+        value = to_cents(Decimal(amount))  # rounded as the guard rounds it
+    except (InvalidOperation, ValueError, TypeError):
         return {"status": "error", "message": f"'{amount}' is not an amount."}
     # The same request is one refund, however often the tool runs.
     request_id = request_key(tool_context.invocation_id, order["order_id"], value, item)
@@ -402,14 +409,57 @@ async def refund_partial_return(
     quote = quote_partial_return(order_id, sku, quantity, damaged, tool_context)
     if quote["status"] != "quoted":
         return quote
-    if not damaged and _mentions_damage(reason):
-        return {"status": "error", "message": "The reason says damaged: set damaged to True."}
-    if damaged or _reports_damage(reason, tool_context):  # the model's word, or the customer's
-        if problem := await _photo_problem(tool_context):
-            return problem
+    if problem := await return_problem(damaged, reason, tool_context):
+        return problem
     item = {"sku": _tidy(sku), "quantity": quantity, "damaged": damaged}
     result = _pay(order_id, quote["refund"], reason, tool_context, **item)
     return {**result, "quote": quote}
 
 
 # [end:partial-refund]
+
+
+async def return_problem(damaged: bool, reason: str, tool_context: ToolContext) -> dict | None:
+    """What refund_partial_return checks after the quote: why it can't be refunded, or None."""
+    reason = str(reason or "")
+    if not damaged and _mentions_damage(reason):
+        return {"status": "error", "message": "The reason says damaged: set damaged to True."}
+    if damaged or _reports_damage(reason, tool_context):  # the model's word, or the customer's
+        return await _photo_problem(tool_context)
+    return None
+
+
+def waiting_refunds(state) -> dict[str, dict]:
+    """The refunds a supervisor has been asked about, by their key in state."""
+    start, items = "refund_waiting:", state.to_dict().items()
+    return {k: v for k, v in items if v and k.startswith(start)}
+
+
+# [start:cancel-refund]
+def cancel_refund_request(order_id: str, tool_context: ToolContext) -> dict:
+    """Cancel the customer's refund requests that are waiting for a supervisor.
+
+    Use this when the customer no longer wants a refund that was passed to the
+    team, for example because they are keeping the item.
+
+    Args:
+        order_id: The order number, for example "WH-12345".
+
+    Returns:
+        A dict with "status" ("canceled" or "error") and details.
+    """
+    state, order_id = tool_context.state, _tidy(order_id)
+    waiting = waiting_refunds(state)
+    mine = {k: v for k, v in waiting.items() if v["order_id"] == order_id}
+    if not mine:
+        return {
+            "status": "error",
+            "message": f"No refund on {order_id} is waiting: nothing to cancel.",
+        }
+    for key in mine:
+        state[key] = None  # settle_refund pays nothing without it
+    amounts = [v["amount"] for v in mine.values()]
+    return {"status": "canceled", "amounts": amounts}
+
+
+# [end:cancel-refund]

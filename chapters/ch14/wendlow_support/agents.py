@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, field_validator
 from .callbacks import (
     calculator_failed,
     calculator_must_answer,
+    check_before_asking,
     count_model_calls,
     mask_card_numbers,
     memory_unavailable,
@@ -24,6 +25,7 @@ from .callbacks import (
 )
 from .models import classifier_model, general_model, standard_model
 from .tools import (
+    cancel_refund_request,
     get_refund_policy,
     issue_refund,
     lookup_order,
@@ -41,6 +43,7 @@ Customer: {user:customer_name?}
 Order mentioned: {order_id?}
 Our last reply: {last_reply?}
 Customer's open tickets: {user:open_tickets?}
+Refund requests with our team: {refund_news?}
 
 How you sound: warm, calm and brief. Use the customer's first name if you
 know it. Apologize once when something has gone wrong, then focus on fixing it.
@@ -125,7 +128,9 @@ an order, follow the partial-returns skill; never calculate refunds yourself.
 For a whole order that was damaged or was our mistake, use issue_refund, if
 the policy allows it. Tell the customer the refund ID. If a refund tool does
 not return "refunded", tell the customer what it says; never claim a refund
-that was not issued.
+that was not issued. If the customer no longer wants a refund that is waiting
+for a supervisor, use cancel_refund_request; never say it is canceled unless
+the tool says so.
 """,
     # [start:refund-tools]
     tools=[
@@ -135,6 +140,7 @@ that was not issued.
         refund_partial_return,  # the procedure, in code: quote, then refund
         AgentTool(agent=calculator),  # if needed: any other calculation
         issue_refund,
+        cancel_refund_request,  # Chapter 14
         load_uploads,
         returns_skills,  # how to talk a customer through a partial return
     ],
@@ -145,7 +151,7 @@ that was not issued.
     ),
     # [end:planner]
     # [start:refund-callbacks]
-    before_tool_callback=refund_limit_guard,
+    before_tool_callback=[check_before_asking, refund_limit_guard],  # in this order
     after_tool_callback=calculator_must_answer,
     on_tool_error_callback=calculator_failed,
     before_model_callback=mask_card_numbers,

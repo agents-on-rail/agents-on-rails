@@ -30,7 +30,7 @@ def refund_amount(tool_name: str, args: dict, tool_context: ToolContext) -> Deci
                 args.get("order_id"),
                 args.get("sku"),
                 args.get("quantity"),
-                bool(args.get("damaged")),
+                args.get("damaged"),
                 tool_context,
             )
             # No quote (say, the wrong item, or a quantity of "lots"): the tool refuses too.
@@ -53,11 +53,14 @@ def refund_limit_guard(
     """Before every tool call: stop a refund that goes over the limit."""
     if tool.name not in REFUND_TOOLS:
         return None  # not a refund: let the call go ahead
-    if orders.get_order_for(tool_context.user_id, args.get("order_id")) is None:
+    order = orders.get_order_for(tool_context.user_id, args.get("order_id"))
+    if order is None:
         return None  # not this customer's order: the tool refuses it
     amount = refund_amount(tool.name, args, tool_context)
     # Small refunds add up, so count what this order has already had.
     earlier = payments.refunded_so_far(str(args.get("order_id")))
+    if amount is not None and not 0 < amount <= orders.order_total(order) - earlier:
+        return None  # nothing to pay, or more than is left: the tool refuses it
     if amount is None or earlier + amount > REFUND_LIMIT:  # fail closed
         so_far = {"already_refunded": str(earlier)} if earlier else {}
         tool_context.state["pending_refund"] = {

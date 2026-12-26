@@ -116,11 +116,12 @@ refund_agent = Agent(
     + """
 Your job: refunds and returns. Look up the order and read the refund policy.
 For damaged items, ask the customer to upload a photo; you can look at
-uploaded files with load_artifacts. For part of an order, follow the
-partial-returns skill; never calculate refunds yourself.
-If the policy allows a refund, issue it with issue_refund and tell the
-customer the refund ID. If issue_refund does not return "refunded", tell
-the customer what it says; never claim a refund that was not issued.
+uploaded files with load_artifacts. For a change of mind, or for part of
+an order, follow the partial-returns skill; never calculate refunds yourself.
+For a whole order that was damaged or was our mistake, use issue_refund, if
+the policy allows it. Tell the customer the refund ID. If a refund tool does
+not return "refunded", tell the customer what it says; never claim a refund
+that was not issued.
 """,
     # [start:refund-tools]
     tools=[

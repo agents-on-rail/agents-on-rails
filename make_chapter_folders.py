@@ -159,7 +159,9 @@ python -m pytest -q
 The last line says how many tests passed, followed by a count of warnings. They come from
 libraries that ADK installs, not from the book's code: a `DeprecationWarning` that begins
 *Legacy A2A tracing is deprecated*, and from Chapter 7, on some versions of Python 3.12, a few from
-`aiosqlite` that begin *Binding 1 ('?1') is a named parameter*. You can ignore them.
+`aiosqlite` that begin *Binding 1 ('?1') is a named parameter*. From Chapter 12, there's also a
+`UserWarning` that says *feature FALLBACK_MODEL is enabled*, because ADK marks that feature as
+experimental. You can ignore them.
 """
     if previous:
         changed = git("diff", "--name-only", previous, commit, "--", *CODE).decode().split()

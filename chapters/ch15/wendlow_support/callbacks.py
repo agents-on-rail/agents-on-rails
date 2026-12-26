@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -12,12 +13,14 @@ from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
 from google.adk.tools.base_tool import BaseTool
 from google.adk.tools.tool_context import ToolContext
+from google.genai import types
 
 from services import orders, payments
 
 from .policy import REFUND_LIMIT, to_cents
 from .tools import quote_partial_return
 
+log = logging.getLogger(__name__)
 REFUND_TOOLS = {"issue_refund", "refund_partial_return"}
 
 
@@ -170,6 +173,49 @@ def calculator_must_answer(
 
 
 # [end:calculator-check]
+
+
+# [start:model-unavailable]
+SORRY = "I'm sorry, our assistant isn't available right now."
+
+
+def model_unavailable(
+    callback_context: CallbackContext,
+    llm_request: LlmRequest,
+    error: Exception,
+) -> LlmResponse:
+    """When a model fails, after retries and any backup: answer for it."""
+    agent, run = callback_context.agent_name, callback_context.invocation_id
+    log.error("%s: the model failed: %r", agent, error)
+    if agent == "classifier":
+        return _say('{"category": "general"}')  # the general agent answers
+    # The tools may have done something before the model failed: say so.
+    results = [
+        r.response or {}
+        for event in callback_context.session.events
+        if event.invocation_id == run
+        for r in event.get_function_responses()
+    ]
+    done = [
+        f"Your refund of ${r['amount']} ({r['refund_id']}) is issued."
+        for r in results
+        if r.get("status") == "refunded"
+    ]
+    if any(r.get("status") == "blocked" for r in results):
+        done.append("Your refund request has been passed to our team.")
+    if done:
+        done.append("There's no need to ask again.")
+    else:
+        done.append("Please try again in a few minutes.")
+    return _say(" ".join([SORRY, *done]))
+
+
+# [end:model-unavailable]
+
+
+def _say(text: str) -> LlmResponse:
+    """A model's reply with this text."""
+    return LlmResponse(content=types.Content(role="model", parts=[types.Part(text=text)]))
 
 
 # [start:log-usage]

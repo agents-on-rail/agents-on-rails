@@ -18,7 +18,7 @@ from google.genai import types
 from services import orders, payments
 
 from .policy import REFUND_LIMIT, to_cents
-from .tools import quote_partial_return
+from .tools import already_paid, quote_partial_return
 
 log = logging.getLogger(__name__)
 REFUND_TOOLS = {"issue_refund", "refund_partial_return"}
@@ -47,6 +47,15 @@ def refund_amount(tool_name: str, args: dict, tool_context: ToolContext) -> Deci
 # [end:refund-amount]
 
 
+def _paid_before(tool_name: str, args: dict, amount: Decimal, ctx: ToolContext) -> dict | None:
+    """The refund, if this very request has been paid already (Chapter 13)."""
+    item = {}
+    if tool_name == "refund_partial_return":  # as the tool itself writes it down
+        item = {k: args.get(k) for k in ("sku", "quantity", "damaged")}
+        item["sku"] = str(item["sku"]).strip().upper()
+    return already_paid(str(args.get("order_id")).strip().upper(), amount, item, ctx)
+
+
 # [start:refund-guard]
 def refund_limit_guard(
     tool: BaseTool,
@@ -60,6 +69,9 @@ def refund_limit_guard(
     if order is None:
         return None  # not this customer's order: the tool refuses it
     amount = refund_amount(tool.name, args, tool_context)
+    # A run that was cut off after paying, and resumed: don't count that refund twice.
+    if amount is not None and (paid := _paid_before(tool.name, args, amount, tool_context)):
+        return {"status": "refunded", **payments.receipt(paid)}
     # Small refunds add up, so count what this order has already had.
     earlier = payments.refunded_so_far(str(args.get("order_id")))
     if amount is not None and not 0 < amount <= orders.order_total(order) - earlier:
@@ -189,10 +201,14 @@ def model_unavailable(
     log.error("%s: the model failed: %r", agent, error)
     if agent == "classifier":
         return _say('{"category": "general"}')  # the general agent answers
-    # The tools may have done something before the model failed: say so.
+    return _say(sorry(callback_context.session.events, run))
+
+
+def sorry(events: list, run: str) -> str:
+    """An apology that names what the tools had already done in this run."""
     results = [
         r.response or {}
-        for event in callback_context.session.events
+        for event in events
         if event.invocation_id == run
         for r in event.get_function_responses()
     ]
@@ -207,7 +223,7 @@ def model_unavailable(
         done.append("There's no need to ask again.")
     else:
         done.append("Please try again in a few minutes.")
-    return _say(" ".join([SORRY, *done]))
+    return " ".join([SORRY, *done])
 
 
 # [end:model-unavailable]

@@ -28,6 +28,8 @@ ALLOWED_TOOLS = {
 }  # fmt: skip
 # [end:allowed-tools]
 
+MAX_MODEL_CALLS = 20  # in one run, as in client.py (Section 13.3)
+
 # [start:patterns]
 PROMISES = re.compile(
     r"legally binding|binding offer|\b(i|we)(['’]ll| will| can)? (guarantee|promise)\b"
@@ -93,6 +95,11 @@ class WendlowPolicyPlugin(BasePlugin):
         """Before anything runs: if the agents are paused, answer with a fixed message."""
         if os.environ.get("WENDLOW_AGENTS_PAUSED") == "1":
             return types.Content(role="model", parts=[types.Part(text=PAUSED_REPLY)])
+        # Whoever starts the run: never more model calls than this.
+        config = invocation_context.run_config
+        if not 0 < config.max_llm_calls <= MAX_MODEL_CALLS:
+            limit = {"max_llm_calls": MAX_MODEL_CALLS}
+            invocation_context.run_config = config.model_copy(update=limit)
         return None
 
     # [end:emergency-stop]

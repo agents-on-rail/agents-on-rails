@@ -4,6 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+from google.adk.events import Event
 from google.genai import types
 
 from services import payments
@@ -17,7 +18,7 @@ class SlowCtx(SimpleNamespace):
 
     def __init__(self, user_id, said, photo=True, run="e-1"):
         content = types.Content(role="user", parts=[types.Part(text=said)])
-        session = SimpleNamespace(events=[SimpleNamespace(author="user", content=content)])
+        session = SimpleNamespace(events=[Event(author="user", content=content)])
         super().__init__(user_id=user_id, invocation_id=run, state={}, session=session, photo=photo)
 
     async def list_artifacts(self):

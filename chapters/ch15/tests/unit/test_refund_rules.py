@@ -4,6 +4,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+from google.adk.events import Event
 from google.genai import types
 
 from services import orders, payments
@@ -108,7 +109,7 @@ async def test_an_impossible_return_is_refused_without_asking_a_supervisor():
 
 def customer_wrote(ctx, text):
     said = types.Content(role="user", parts=[types.Part(text=text)])
-    ctx.session.events.append(SimpleNamespace(author="user", content=said))
+    ctx.session.events.append(Event(author="user", content=said))
     return ctx
 
 

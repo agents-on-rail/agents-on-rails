@@ -4,17 +4,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+RISKS = ("low", "medium", "high")
+
 
 # [start:record]
 @dataclass(frozen=True)
 class AgentRecord:
     name: str  # the App's name
-    owner: str  # a named person, not a team alias
+    owner: str  # a role that one person holds, not a team's mailbox
     purpose: str  # one sentence a non-engineer understands
-    risk: str  # "low", "medium" or "high": decides the checks before publishing (Chapter 19)
-    data: tuple[str, ...]  # kinds of data it reads, e.g. ("orders", "customer names")
-    actions: tuple[str, ...] = ()  # things it can change in the world, e.g. ("refunds",)
-    status: str = "draft"  # draft, approved, live, paused, retired (Chapter 19)
+    # "low", "medium" or "high". It decides the checks before going live (Ch 19).
+    risk: str
+    data: tuple[str, ...]  # kinds of data it reads, such as ("orders",)
+    actions: tuple[str, ...] = ()  # what it can change, such as ("refunds",)
+    status: str = "draft"  # draft, approved, live, paused, retired (Ch 19)
     tags: dict[str, str] = field(default_factory=dict)
 
 

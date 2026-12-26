@@ -1,6 +1,7 @@
 """Chapter 17: services chosen by URI, so a restart does not lose the conversation."""
 
 import pytest
+from google.adk import sessions
 
 from wendlow_support import client
 
@@ -25,3 +26,33 @@ async def test_a_session_survives_a_restart(monkeypatch, tmp_path):
         app_name="wendlow_support", user_id="olivia", session_id=session.id
     )
     assert again.state["order_id"] == "WH-10417"
+
+
+def test_every_service_follows_its_address(monkeypatch, tmp_path):
+    class Database:  # sqlalchemy is only in the deployed image
+        def __init__(self, db_url):
+            self.db_url = db_url
+
+    address = "postgresql+asyncpg://wendlow@/wendlow"
+    monkeypatch.setitem(vars(sessions), "DatabaseSessionService", Database)
+    monkeypatch.setenv("WENDLOW_SESSION_URI", address)
+    monkeypatch.setenv("WENDLOW_ARTIFACT_URI", f"file://{tmp_path}")
+    monkeypatch.setenv("WENDLOW_MEMORY_URI", f"sqlite:///{tmp_path}/memory.db")
+    runner = client.make_runner()
+    assert runner.session_service.db_url == address
+    assert type(runner.artifact_service).__name__ == "FileArtifactService"
+    assert type(runner.memory_service).__name__ == "SqliteMemoryService"
+
+
+@pytest.mark.parametrize("name", ["WENDLOW_ARTIFACT_URI", "WENDLOW_MEMORY_URI"])
+def test_a_mistyped_address_stops_the_start(monkeypatch, name):
+    monkeypatch.setenv(name, "gcs://wendlow:secret@bucket")
+    with pytest.raises(ValueError, match=name) as failure:
+        client.make_runner()
+    assert "secret" not in str(failure.value)
+
+
+def test_a_blank_address_means_in_memory(monkeypatch):
+    monkeypatch.setenv("WENDLOW_SESSION_URI", " ")
+    runner = client.make_runner()
+    assert type(runner.session_service).__name__ == "InMemorySessionService"

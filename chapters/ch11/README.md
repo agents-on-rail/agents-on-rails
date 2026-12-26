@@ -47,6 +47,7 @@ libraries that ADK installs, not from the book's code: a `DeprecationWarning` th
 ## What changed since `ch10`
 
 - `services/payments.py`
+- `services/policy.md`
 - `wendlow_support/agents.py`
 - `wendlow_support/callbacks.py`
 - `wendlow_support/skills/partial-returns/SKILL.md`

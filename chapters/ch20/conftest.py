@@ -15,7 +15,7 @@ def restore_register():
 
 @pytest.fixture(autouse=True)
 def no_refunds_yet():
-    """Refunds count towards an order's total, so every test starts with none."""
+    """Refunds count toward an order's total, so every test starts with none."""
     from services import payments
 
     payments.REFUNDS.clear()

@@ -143,6 +143,18 @@ def _needs_photo(reason: str, tool_context: ToolContext) -> bool:
 # [end:photo-rule]
 
 
+NOT_OUR_MISTAKE = (  # "nothing is missing", "not the wrong item", "I ordered the wrong item"
+    r"\b(?:no|not|nothing|\w+n't|ordered|bought|chose|picked)(?: (?:is|was|are|the|a))* "
+    rf"(?:{'|'.join(OUR_MISTAKES)})"
+)
+
+
+def _our_mistake(reason: str) -> bool:
+    """True if the reason names a mistake of ours, and not that there was none."""
+    text = re.sub(NOT_OUR_MISTAKE, "", reason.lower().replace("\u2019", "'"))
+    return any(words in text for words in OUR_MISTAKES)
+
+
 NEEDS_PHOTO = {
     "status": "needs_photo",
     "message": (
@@ -229,18 +241,15 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
     Args:
         order_id: The order number, for example "WH-12345".
         amount: The amount in US dollars, as a string such as "59.99".
-        reason: A short reason: "damaged on arrival", "wrong item",
-            "missing item" or "change of mind".
+        reason: A short reason: "damaged on arrival", "wrong item" or
+            "missing item".
 
     Returns:
         A dict with "status" ("refunded", "needs_photo" or "error") and details.
     """
     if problem := _order_problem(order_id, tool_context):
         return problem
-    if _needs_photo(reason, tool_context):
-        if problem := await _photo_problem(tool_context):
-            return problem
-    if not (_mentions_damage(reason) or any(w in reason.lower() for w in OUR_MISTAKES)):
+    if not (_mentions_damage(reason) or _our_mistake(reason)):
         return {
             "status": "error",
             "message": (
@@ -248,6 +257,9 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
                 "fee. For a change of mind, use refund_partial_return."
             ),
         }
+    if _needs_photo(reason, tool_context):
+        if problem := await _photo_problem(tool_context):
+            return problem
     return _pay(order_id, amount, reason, tool_context)
 
 
@@ -327,6 +339,8 @@ def quote_partial_return(
     if problem := _order_problem(order_id, tool_context):
         return problem
     order = orders.get_order(order_id)
+    if order["status"] != "delivered":
+        return {"status": "error", "message": "Not delivered yet, so it can't be returned."}
     item = next((i for i in order["items"] if i["sku"] == _tidy(sku)), None)
     if item is None or type(quantity) is not int or not 0 < quantity <= item["qty"]:
         return {"status": "error", "message": "That item or quantity is not on the order."}
@@ -371,6 +385,8 @@ async def refund_partial_return(
     quote = quote_partial_return(order_id, sku, quantity, damaged, tool_context)
     if quote["status"] != "quoted":
         return quote
+    if not damaged and _mentions_damage(reason):
+        return {"status": "error", "message": "The reason says damaged: set damaged to True."}
     if damaged or _reports_damage(reason, tool_context):  # the model's word, or the customer's
         if problem := await _photo_problem(tool_context):
             return problem

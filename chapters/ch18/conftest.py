@@ -1,4 +1,4 @@
-"""Shared test setup: refunds count towards an order's total, so every test starts with none."""
+"""Shared test setup: refunds count toward an order's total, so every test starts with none."""
 
 import pytest
 

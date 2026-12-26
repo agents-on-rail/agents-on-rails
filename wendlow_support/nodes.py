@@ -11,6 +11,8 @@ from services import customers, orders, tickets
 
 from .archive import file_in_memory, save_ticket_copy
 from .callbacks import CARD
+from .policy import dollars
+from .tools import waiting_refunds
 
 ORDER_ID = re.compile(r"\bWH-\d{5}\b", re.IGNORECASE)
 
@@ -24,11 +26,26 @@ def message_text(node_input) -> str:
     return CARD.sub(r"[card ending \1]", text)
 
 
+# [start:refund-news]
+def refund_news(state) -> str:
+    """What the customer is waiting for, and what was last decided (Chapter 14)."""
+    news = [
+        f"{dollars(w['amount'])} on order {w['order_id']} is waiting for a supervisor."
+        for w in waiting_refunds(state).values()
+    ]
+    if last := state.get("last_refund_decision"):
+        news.append(f'Last decision, on order {last["order_id"]}: "{last["told"]}"')
+    return " ".join(news)
+
+
+# [end:refund-news]
+
+
 # [start:identify-customer]
 def identify_customer(ctx: Context, node_input: types.Content) -> Event:
     """Always: work out who is writing, and which of *their* orders they mean."""
     text = message_text(node_input)
-    state: dict = {"request_text": text}
+    state: dict = {"request_text": text, "refund_news": refund_news(ctx.state)}
     account = customers.get_account(ctx.user_id) or {}  # {} for an unknown user
     state["user:customer_name"] = account.get("name")
     state["user:region"] = account.get("region")
@@ -67,6 +84,7 @@ async def log_ticket(ctx: Context, node_input: str | None, request_text: str) ->
         summary=reply,
         taken=open_tickets,  # never reuse an ID this customer already holds
         run_id=ctx.invocation_id,  # a resumed run keeps its ticket (Chapter 13)
+        decision=ctx.state.get("temp:decision"),  # a supervisor's (Chapter 14)
     )
     if ticket["ticket_id"] not in open_tickets:
         open_tickets.append(ticket["ticket_id"])

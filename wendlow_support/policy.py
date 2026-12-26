@@ -15,3 +15,8 @@ CENT = Decimal("0.01")
 def to_cents(amount: Decimal) -> Decimal:
     """Round a money amount half-up to the cent."""
     return amount.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def dollars(amount) -> str:
+    """An amount the way people write it, such as $2,299.00 (Chapter 14)."""
+    return f"${Decimal(amount):,.2f}"

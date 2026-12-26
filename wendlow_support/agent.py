@@ -46,14 +46,31 @@ root_agent = Workflow(
 
 # [start:model-armor]
 def model_armor() -> list:
-    """Model Armor screening, if WENDLOW_MODEL_ARMOR_TEMPLATE names a template."""
+    """Model Armor, if WENDLOW_MODEL_ARMOR_TEMPLATE names a template."""
     template = os.environ.get("WENDLOW_MODEL_ARMOR_TEMPLATE")
     if not template:
         return []
-    from google.adk.integrations.model_armor import ModelArmorConfig, ModelArmorPlugin
+    from google.adk.integrations.model_armor import (
+        ModelArmorConfig,
+        ModelArmorPlugin,
+    )
 
-    config = ModelArmorConfig(prompt_template_name=template, response_template_name=template)
-    return [ModelArmorPlugin(config=config)]
+    class Armor(ModelArmorPlugin):
+        """The classifier is left out: it must answer with a category."""
+
+        async def before_model_callback(self, **call):
+            if call["callback_context"].agent_name != "classifier":
+                return await super().before_model_callback(**call)
+
+        async def after_model_callback(self, **call):
+            if call["callback_context"].agent_name != "classifier":
+                return await super().after_model_callback(**call)
+
+    config = ModelArmorConfig(
+        prompt_template_name=template,
+        response_template_name=template,
+    )
+    return [Armor(config=config)]
 
 
 # [end:model-armor]
@@ -63,9 +80,9 @@ app = App(
     name="wendlow_support",
     root_agent=root_agent,
     plugins=[
-        WendlowPolicyPlugin(),  # Chapter 16: one policy for every agent in the App
+        WendlowPolicyPlugin(),  # Chapter 16: one policy for every agent
         SaveUploads(),  # uploads become artifacts the tools can read
-        *model_armor(),  # Chapter 16: Google Cloud's screening, when a template is configured
+        *model_armor(),  # Chapter 16: Google Cloud's screening, if configured
     ],
     # [start:app-settings]
     events_compaction_config=EventsCompactionConfig(

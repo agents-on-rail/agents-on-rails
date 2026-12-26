@@ -71,6 +71,8 @@ PYTHONPATH=. adk eval wendlow_support evals/support.evalset.json \
     --config_file_path evals/test_config.json --print_detailed_results
 ```
 
+From Chapter 16, `evals/attacks.evalset.json` holds Harshit's attacks. Run it the same way, with its own config, `evals/attacks_config.json`.
+
 `PYTHONPATH=.` is needed: unlike `adk web` and `adk run`, `adk eval` does not add the folder you start it from to Python's search path, so without it the agent cannot import `services`.
 
 ## For maintainers: how the chapter folders are made

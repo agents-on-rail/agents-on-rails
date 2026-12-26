@@ -72,20 +72,20 @@ def test_the_agent_and_the_app_mask_the_same_numbers():
 @pytest.mark.asyncio
 async def test_a_calculation_may_mention_a_discount():
     text = "15.00 with 10% off is 13.50"
-    reply = LlmResponse(content=types.Content(role="model", parts=[types.Part(text=text)]))
-    plugin = WendlowPolicyPlugin()
-    for agent, stopped in (("calculator", False), ("refund_agent", True)):
-        context = SimpleNamespace(agent_name=agent)
-        checked = await plugin.after_model_callback(callback_context=context, llm_response=reply)
-        assert (checked is not None) == stopped
+    session = SimpleNamespace(events=[])
+    for agent, said in (("calculator", text), ("refund_agent", guardrails.SAFE_REPLY)):
+        reply = LlmResponse(content=types.Content(role="model", parts=[types.Part(text=text)]))
+        context = SimpleNamespace(agent_name=agent, session=session, invocation_id="run")
+        await WendlowPolicyPlugin().after_model_callback(
+            callback_context=context, llm_response=reply
+        )
+        assert [p.text for p in reply.content.parts] == [said]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("asked_for,allowed", [(500, 20), (0, 20), (5, 5)])
 async def test_no_run_gets_more_than_twenty_model_calls(asked_for, allowed, monkeypatch):
     monkeypatch.delenv("WENDLOW_AGENTS_PAUSED", raising=False)
-    from types import SimpleNamespace
-
     from google.adk.agents.run_config import RunConfig
 
     context = SimpleNamespace(run_config=RunConfig(max_llm_calls=asked_for))

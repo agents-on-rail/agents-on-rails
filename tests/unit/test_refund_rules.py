@@ -4,6 +4,7 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+from google.adk.events import Event
 from google.genai import types
 
 from services import orders, payments
@@ -118,7 +119,7 @@ async def test_a_late_order_is_refused_before_a_photo_or_the_fee_comes_up(monkey
 
 def customer_wrote(ctx, text):
     said = types.Content(role="user", parts=[types.Part(text=text)])
-    ctx.session.events.append(SimpleNamespace(author="user", content=said))
+    ctx.session.events.append(Event(author="user", content=said))
     return ctx
 
 

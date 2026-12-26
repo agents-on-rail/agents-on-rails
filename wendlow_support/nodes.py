@@ -66,8 +66,10 @@ async def log_ticket(ctx: Context, node_input: str | None, request_text: str) ->
         request=request_text,  # what the customer wrote
         summary=reply,
         taken=open_tickets,  # never reuse an ID this customer already holds
+        run_id=ctx.invocation_id,  # a resumed run keeps its ticket (Chapter 13)
     )
-    open_tickets.append(ticket["ticket_id"])
+    if ticket["ticket_id"] not in open_tickets:
+        open_tickets.append(ticket["ticket_id"])
     await save_ticket_copy(ctx, ticket)  # Khushi's copy, kept with the conversation
     await file_in_memory(ctx)  # so that later conversations can find this one
     return Event(

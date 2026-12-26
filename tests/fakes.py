@@ -1,7 +1,7 @@
 """Test helpers: a scripted model, so tests run the real ADK machinery with no API key.
 
 ScriptedLlm replays a list of replies in order. Each reply is either text, or a
-(tool_name, arguments) pair that makes the agent call a tool.
+(tool_name, arguments) pair that makes the agent call a tool, or a whole Content.
 """
 
 from __future__ import annotations
@@ -23,6 +23,9 @@ class ScriptedLlm(BaseLlm):
         if not self.replies:
             raise AssertionError("the scripted model ran out of replies")
         reply = self.replies.pop(0)
+        if isinstance(reply, types.Content):  # several parts, such as a thought and a reply
+            yield LlmResponse(content=reply)
+            return
         if isinstance(reply, str):
             part = types.Part(text=reply)
         else:

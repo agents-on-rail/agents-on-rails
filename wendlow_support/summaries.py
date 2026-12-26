@@ -1,0 +1,43 @@
+"""Summaries of long conversations: no card numbers, a time limit, and never an empty one."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from functools import partial
+
+from google.adk.apps.llm_event_summarizer import LlmEventSummarizer
+from google.adk.events import Event
+
+from .callbacks import CARD
+
+log = logging.getLogger(__name__)
+SUMMARY_SECONDS = 15  # the customer's reply waits for the summary
+
+
+# [start:safe-summarizer]
+class SafeSummarizer(LlmEventSummarizer):
+    """ADK's summarizer, made safe. None means: keep the full history."""
+
+    async def maybe_summarize_events(
+        self,
+        *,
+        events: list[Event],
+    ) -> Event | None:
+        mask = partial(CARD.sub, r"[card ending \1]")
+        copies = [mask(event.model_dump_json()) for event in events]
+        masked = [Event.model_validate_json(copy) for copy in copies]
+        try:
+            writing = super().maybe_summarize_events(events=masked)
+            summary = await asyncio.wait_for(writing, SUMMARY_SECONDS)
+        except Exception as problem:  # too slow, or the model is down
+            log.warning("no summary this time: %r", problem)
+            return None
+        content = summary and summary.actions.compaction.compacted_content
+        parts = (content and content.parts) or []
+        if not any((p.text or "").strip() for p in parts if not p.thought):
+            return None  # an empty summary would erase the conversation
+        return summary
+
+
+# [end:safe-summarizer]

@@ -78,3 +78,16 @@ async def test_a_calculation_may_mention_a_discount():
         context = SimpleNamespace(agent_name=agent)
         checked = await plugin.after_model_callback(callback_context=context, llm_response=reply)
         assert (checked is not None) == stopped
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("asked_for,allowed", [(500, 20), (0, 20), (5, 5)])
+async def test_no_run_gets_more_than_twenty_model_calls(asked_for, allowed, monkeypatch):
+    monkeypatch.delenv("WENDLOW_AGENTS_PAUSED", raising=False)
+    from types import SimpleNamespace
+
+    from google.adk.agents.run_config import RunConfig
+
+    context = SimpleNamespace(run_config=RunConfig(max_llm_calls=asked_for))
+    await WendlowPolicyPlugin().before_run_callback(invocation_context=context)
+    assert context.run_config.max_llm_calls == allowed

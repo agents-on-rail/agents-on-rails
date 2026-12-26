@@ -22,7 +22,8 @@ from wendlow_support.callbacks import REFUND_TOOLS, refund_amount, refund_limit_
 from wendlow_support.tools import refund_partial_return
 
 PARTIAL = SimpleNamespace(name="refund_partial_return")
-ANANYA = SimpleNamespace(user_id="ananya", state={})
+NEW_CHAT = SimpleNamespace(events=[])
+ANANYA = SimpleNamespace(user_id="ananya", state={}, invocation_id="e-1", session=NEW_CHAT)
 TWO_MUGS = {"order_id": "WH-10399", "sku": "PEBBLE-MUG", "quantity": 2, "damaged": False}
 
 
@@ -46,7 +47,7 @@ async def test_a_quantity_that_makes_no_sense_pays_nothing_and_asks_nobody(quant
 
 def test_guard_blocks_a_large_partial_return():
     sofa = {"order_id": "WH-10452", "sku": "CALDER-SOFA-3", "quantity": 1, "damaged": True}
-    ctx = SimpleNamespace(user_id="sofia", state={})
+    ctx = SimpleNamespace(user_id="sofia", state={}, invocation_id="e-1", session=NEW_CHAT)
     assert refund_limit_guard(PARTIAL, sofa, ctx)["status"] == "blocked"
     assert ctx.state["pending_refund"]["amount"] == "2299.00"
 
@@ -84,7 +85,7 @@ def test_every_tool_that_can_pay_is_on_the_guards_list():
 
 def test_the_guard_records_which_tool_and_arguments_it_stopped():
     sofa = {"order_id": "WH-10452", "sku": "CALDER-SOFA-3", "quantity": 1, "damaged": True}
-    ctx = SimpleNamespace(user_id="sofia", state={})
+    ctx = SimpleNamespace(user_id="sofia", state={}, invocation_id="e-1", session=NEW_CHAT)
     refund_limit_guard(PARTIAL, sofa, ctx)
     pending = ctx.state["pending_refund"]
     assert (pending["tool"], pending["args"]) == ("refund_partial_return", sofa)

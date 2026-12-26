@@ -11,7 +11,6 @@ import os
 
 from google.adk import Workflow
 from google.adk.apps.app import EventsCompactionConfig, ResumabilityConfig
-from google.adk.apps.llm_event_summarizer import LlmEventSummarizer
 from google.adk.workflow import DEFAULT_ROUTE
 
 from wendlow_platform import AgentRecord, build_app
@@ -21,6 +20,7 @@ from .agents import classifier, general_agent, refund_agent, technical_agent
 from .approval import ask_supervisor, settle_refund
 from .models import fast_model
 from .nodes import identify_customer, log_ticket, route_request
+from .summaries import SafeSummarizer
 from .uploads import SaveUploads
 
 # [start:workflow]
@@ -79,11 +79,14 @@ app = build_app(
     ],
     # [start:app-settings]
     events_compaction_config=EventsCompactionConfig(
-        compaction_interval=5,  # every 5 customer messages, summarize the older ones
-        overlap_size=1,  # keep one summarized exchange in the next summary, for continuity
-        summarizer=LlmEventSummarizer(llm=fast_model),  # the root is a workflow: name a model
+        # After every 5 customer messages, summarize them, and the one before.
+        compaction_interval=5,
+        overlap_size=1,
+        # The root is a workflow, which has no model of its own: name one.
+        summarizer=SafeSummarizer(llm=fast_model),
     ),
-    resumability_config=ResumabilityConfig(is_resumable=True),  # resume a run that stopped
+    # A run that was stopped can be finished later (Section 13.5).
+    resumability_config=ResumabilityConfig(is_resumable=True),
     # [end:app-settings]
 )
 # [end:app]

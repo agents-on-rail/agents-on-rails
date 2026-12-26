@@ -21,7 +21,7 @@ from google.genai import types
 from services import tickets
 
 from .agent import app
-from .approval import Decision
+from .approval import Decision, may_decide
 from .callbacks import sorry
 from .nodes import message_text
 
@@ -62,15 +62,16 @@ def make_runner() -> Runner:
 
 # [start:ask]
 SPECIALISTS = {"refund_agent", "technical_agent", "general_agent"}
-CUSTOMER_FACING = SPECIALISTS | {"settle_refund"}  # Chapter 14: the supervisor's decision
+# Chapter 14: settle_refund tells the customer the supervisor's decision.
+CUSTOMER_FACING = SPECIALISTS | {"settle_refund"}
 CUSTOMER_FACING |= {"model"}  # Chapter 16: a plugin's reply before the run (emergency stop)
 RUN_CONFIG = RunConfig(max_llm_calls=20)  # a runaway loop stops here
-APPROVALS: list[dict] = []  # Chapter 14: the supervisors' queue (a real queue in production)
+APPROVALS: list[dict] = []  # the supervisors' queue: a real one in production
 
 
 def speaker(event) -> str:
-    """The node that produced an event: function nodes' events carry the workflow as author."""
-    path = event.node_info.path if event.node_info and event.node_info.path else ""
+    """The node that made an event: a function node's author is the workflow."""
+    path = event.node_info.path if event.node_info else ""
     return path.rsplit("/", 1)[-1].split("@")[0] if path else event.author
 
 
@@ -82,20 +83,32 @@ def for_customer(event) -> list[str]:
     return [p.text for p in parts or [] if p.text and not p.thought]
 
 
-def _queue_approvals(event, user_id: str, session_id: str) -> None:
-    """A question for a supervisor goes to their queue, not to the customer."""
-    for call in event.get_function_calls():
-        if call.name == "adk_request_input":
-            APPROVALS.append(
-                {
-                    "user_id": user_id,
-                    "session_id": session_id,
-                    "invocation_id": event.invocation_id,
-                    "call_id": call.id,
-                    "message": call.args.get("message"),
-                    "payload": call.args.get("payload"),
-                }
-            )
+def waiting_requests(session) -> list[dict]:
+    """The questions for a supervisor that this conversation is waiting on."""
+    return [
+        {
+            "user_id": session.user_id,
+            "session_id": session.id,
+            "invocation_id": event.invocation_id,
+            "call_id": call.id,
+            "message": call.args.get("message"),
+            "payload": call.args.get("payload"),
+        }
+        for event in session.events
+        if session.state.get(f"refund_waiting:{event.invocation_id}")
+        for call in event.get_function_calls()
+        if call.name == "adk_request_input"
+    ]
+
+
+async def _queue_approvals(runner, who: dict) -> None:
+    """Keep the supervisors' queue up to date with one conversation."""
+    session = await runner.session_service.get_session(app_name=app.name, **who)
+    now = waiting_requests(session) if session else []
+    this = who["session_id"]
+    # Settled and canceled requests leave the queue. The rest keep their place.
+    keep = [i for i in APPROVALS if i["session_id"] != this or i in now]
+    APPROVALS[:] = keep + [i for i in now if i not in keep]
 
 
 async def ask(
@@ -139,13 +152,14 @@ async def _run(
             ):
                 run_id = event.invocation_id
                 replies += for_customer(event)
-                _queue_approvals(event, user_id, session_id)  # Chapter 14
         except Exception:  # too many model calls, or a tool that failed
             if run_id is None:
                 raise  # nothing ran: a mistake in our own code
             log.exception("run %s failed", run_id)
             apology = await _close_failed_run(runner, who, run_id, message)
             return replies or [apology]
+        finally:
+            await _queue_approvals(runner, who)  # Chapter 14
         stopped = stop is not None and stop.is_set()
         if message_text(message) and not replies and not stopped:
             sessions = runner.session_service
@@ -203,16 +217,25 @@ async def resume(
 
 # [start:decide]
 async def decide(runner: Runner, item: dict, decision: dict) -> list[str]:
-    """The supervisor's answer goes back into the waiting run; returns what the customer sees."""
-    # Checked before it is sent: ADK stores an answer first, and can't take a bad one back.
-    checked = Decision.model_validate(decision).model_dump()
+    """Send the answer into the waiting run; return what the customer sees."""
+    # Checked before it is sent: ADK can't take back a bad answer.
+    checked = Decision.model_validate(decision)
+    if not may_decide(checked.supervisor, item["user_id"]):
+        raise PermissionError(f"{checked.supervisor!r} can't decide this refund")
+    who = {"user_id": item["user_id"], "session_id": item["session_id"]}
+    sessions = runner.session_service
+    session = await sessions.get_session(app_name=app.name, **who)
+    if session is None or item not in waiting_requests(session):
+        raise LookupError("this request was already settled, or canceled")
     response = types.FunctionResponse(
-        id=item["call_id"], name="adk_request_input", response=checked
+        id=item["call_id"],
+        name="adk_request_input",
+        response=checked.model_dump(),
     )
-    message = types.Content(role="user", parts=[types.Part(function_response=response)])
-    return await _run(
-        runner, item["user_id"], item["session_id"], message, run_id=item["invocation_id"]
-    )
+    part = types.Part(function_response=response)
+    message = types.Content(role="user", parts=[part])
+    run_id = item["invocation_id"]
+    return await _run(runner, **who, message=message, run_id=run_id)
 
 
 # [end:decide]

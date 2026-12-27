@@ -169,6 +169,7 @@ async def test_stock_agent_answers_through_its_tool(monkeypatch):
         ("Calder sofa", "not_found", ["CALDER-SOFA-3"]),
         ("mugs", "not_found", ["PEBBLE-MUG"]),
         ("garden chair", "not_found", []),
+        (10399, "not_found", []),  # a type hint is a request, not a check
     ],
 )
 def test_stock_is_found_by_code_or_name(asked, status, codes):

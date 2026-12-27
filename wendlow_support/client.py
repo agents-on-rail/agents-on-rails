@@ -155,8 +155,7 @@ async def _run(
             if run_id is None:
                 raise  # nothing ran: a mistake in our own code
             log.exception("run %s failed", run_id)
-            apology = await _close_failed_run(runner, who, run_id, message)
-            return replies or [apology]
+            return await _close_failed_run(runner, who, run_id, message, replies)
         finally:
             await _queue_approvals(runner, who)  # Chapter 14
         stopped = stop is not None and stop.is_set()
@@ -171,30 +170,37 @@ async def _run(
 
 
 # [start:failed-run]
-async def _close_failed_run(runner, who, run_id, message) -> str:
-    """The run never reached log_ticket: log the ticket here, and word the apology."""
+CONTACT = "To reach our support team, email support@wendlowhome.example."
+
+
+async def _close_failed_run(runner, who, run_id, message, replies) -> list[str]:
+    """The run never reached log_ticket: log the ticket here, and answer the customer."""
     session = await runner.session_service.get_session(app_name=app.name, **who)
     state = session.state
-    reply = sorry(session.events, run_id)  # names a refund that was already paid
+    apology = sorry(session.events, run_id)  # names a refund that was already paid
+    answers = replies or [apology]
     held = list(state.get("user:open_tickets") or [])
-    ticket = tickets.create_ticket(
-        customer=state.get("user:customer_name"),
-        order_id=state.get("order_id"),
-        request=message_text(message) or state.get("request_text") or "",
-        summary=reply,
-        taken=held,
-        run_id=run_id,
-    )["ticket_id"]
-    changes = {
-        "last_ticket": ticket,
-        "last_reply": reply,
-        "user:open_tickets": [*held, *([] if ticket in held else [ticket])],
-        "pending_refund": None,  # Chapter 14: a person has the ticket now
-    }
+    changes = {"last_reply": apology}
+    try:
+        ticket = tickets.create_ticket(
+            customer=state.get("user:customer_name"),
+            order_id=state.get("order_id"),
+            request=message_text(message) or state.get("request_text") or "",
+            summary=apology,
+            taken=held,
+            run_id=run_id,
+        )["ticket_id"]
+        changes["last_ticket"] = ticket
+        changes["user:open_tickets"] = [*held, *([] if ticket in held else [ticket])]
+    except Exception:  # the ticket system is down too: nobody has this request
+        log.exception("run %s has no ticket", run_id)
+        answers = [*answers, CONTACT]
+    # Nothing waits for a supervisor anymore: a person has the ticket, or they can ask again.
+    changes["pending_refund"] = None  # Chapter 14
     actions = EventActions(state_delta=changes)
     note = Event(author=app.name, invocation_id=run_id, actions=actions)
     await runner.session_service.append_event(session, note)
-    return reply
+    return answers
 
 
 # [end:failed-run]

@@ -10,11 +10,12 @@ from google.adk.events import Event
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
 
+from services import payments, tickets
 from tests.fakes import ScriptedLlm
 from tests.unit.test_routing import bot
 from wendlow_support import summaries
 from wendlow_support.agent import app
-from wendlow_support.client import RUN_CONFIG, ask, make_runner
+from wendlow_support.client import CONTACT, RUN_CONFIG, ask, make_runner
 from wendlow_support.summaries import SafeSummarizer
 
 
@@ -91,6 +92,38 @@ async def test_customer_is_answered_when_the_model_says_nothing(reply):
     session = await new_session(runner)
     [answer] = await ask(runner, "olivia", session.id, "Hi")
     assert "try again in a few minutes" in answer
+
+
+@pytest.fixture
+def tickets_down(monkeypatch):
+    def fail(**_):
+        raise ConnectionError("the ticket system is down")
+
+    monkeypatch.setattr(tickets, "create_ticket", fail)
+
+
+@pytest.mark.asyncio
+async def test_customer_is_answered_when_no_ticket_can_be_saved(tickets_down):
+    runner = runner_for("general", general_agent=["I'll pass it on."])
+    session = await new_session(runner)
+    answers = await ask(runner, "olivia", session.id, "Can I talk to a person?")
+    assert answers == ["I'll pass it on.", CONTACT]  # nobody has the request: say how to ask
+    session = await runner.session_service.get_session(
+        app_name="wendlow_support", user_id="olivia", session_id=session.id
+    )
+    assert not session.state.get("last_ticket")  # none was saved, so none is named
+
+
+@pytest.mark.asyncio
+async def test_a_paid_refund_is_named_when_no_ticket_can_be_saved(tickets_down, monkeypatch):
+    monkeypatch.setattr(payments, "REFUNDS", [])
+    mug = {"order_id": "WH-10399", "sku": "PEBBLE-MUG", "quantity": 1, "damaged": False}
+    refund = ("refund_partial_return", {**mug, "reason": "changed my mind"})
+    runner = runner_for("refund", refund_agent=[refund])  # then the model has no reply
+    session = await new_session(runner, "ananya")
+    answers = await ask(runner, "ananya", session.id, "I don't want one mug from WH-10399")
+    assert len(payments.REFUNDS) == 1
+    assert "R-0001" in answers[0] and answers[-1] == CONTACT
 
 
 async def six_messages(summary, first="Message 1"):

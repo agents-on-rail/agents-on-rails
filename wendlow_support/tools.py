@@ -180,16 +180,19 @@ OVER_LIMIT = {
 
 # [start:return-window]
 def _outside_window(order: dict) -> dict | None:
-    """Chapter 20: the return window, in code. It was only in the instructions and the FAQ."""
-    if order.get("delivered_days_ago", 0) > RETURN_WINDOW_DAYS:
-        return {
-            "status": "outside_window",
-            "message": (
-                f"This order was delivered more than {RETURN_WINDOW_DAYS} days ago, outside "
-                "the return window. Offer to pass the request to the support team."
-            ),
-        }
-    return None
+    """The return window, in code (Chapter 20). Before, it was only text."""
+    days = order.get("delivered_days_ago")
+    if days is not None and days <= RETURN_WINDOW_DAYS:
+        return None
+    return {
+        "status": "outside_window",
+        "message": (
+            f"Not delivered in the last {RETURN_WINDOW_DAYS} days, so you can't "
+            "refund it. If it's faulty or we made a mistake, don't say it's too "
+            "late: the customer may still have rights. Offer to pass the request "
+            "to the support team."
+        ),
+    }
 
 
 # [end:return-window]
@@ -201,7 +204,10 @@ def _order_problem(order_id: str, tool_context: ToolContext) -> dict | None:
     order = orders.get_order_for(tool_context.user_id, order_id)
     if order is None:
         return {"status": "error", "message": f"No order {order_id} on this customer's account."}
-    return _outside_window(order)  # Chapter 20
+    late = _outside_window(order)  # Chapter 20: a limit on what the bot does by itself
+    if late and tool_context.state.get("temp:approved_total"):
+        return None  # a supervisor approved it: the day they answered doesn't matter
+    return late
 
 
 # [end:order-problem]
@@ -248,7 +254,8 @@ async def issue_refund(order_id: str, amount: str, reason: str, tool_context: To
             "missing item".
 
     Returns:
-        A dict with "status" ("refunded", "needs_photo" or "error") and details.
+        A dict with "status" ("refunded", "needs_photo", "outside_window" or
+        "error") and details.
     """
     if problem := await issue_problem(order_id, reason, tool_context):
         return problem
@@ -347,6 +354,8 @@ def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, **i
     if so_far + value > limit:
         return dict(OVER_LIMIT)  # the guard ran before any wait for a photo: look again
     refund = payments.send_refund(order["order_id"], value, reason, request_id, **item)
+    # One line for each refund, to count and to alert on: no names, no customer's words.
+    log.info("refund: paid %s, delivered %s days ago", value, order["delivered_days_ago"])
     return {"status": "refunded", **payments.receipt(refund)}
 
 

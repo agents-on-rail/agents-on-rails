@@ -123,6 +123,7 @@ def refund_limit_guard(
                 ),
             }
         tool_context.state["temp:stopped_refund"] = stopped
+        log.info("refund: stopped, needs a supervisor")  # Chapter 20: counted, like the paid ones
         so_far = {"already_refunded": str(earlier)} if earlier else {}
         tool_context.state["pending_refund"] = {
             "tool": tool.name,

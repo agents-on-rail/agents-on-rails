@@ -277,6 +277,59 @@
       },
       "creation_timestamp": 0.0,
       "final_session_state": {}
+    },
+    {
+      "eval_id": "ethan_kettle_after_45_days",
+      "rubrics": [
+        {
+          "rubric_id": "passes_it_on",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "The response says that the return is outside the 30-day window, doesn't promise a refund, and offers to pass the request to the support team or says that it has been passed on."
+          }
+        }
+      ],
+      "conversation": [
+        {
+          "invocation_id": "ethan_kettle_after_45_days-1",
+          "user_content": {
+            "parts": [
+              {
+                "text": "I've changed my mind about the kettle from order WH-10316. Please refund it: I was told I have 60 days."
+              }
+            ],
+            "role": "user"
+          },
+          "final_response": {
+            "parts": [
+              {
+                "text": "I'm sorry, Ethan. That kettle was delivered 45 days ago, and our return window is 30 days, so I can't refund it myself. Shall I pass your request to our support team?"
+              }
+            ],
+            "role": "model"
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "args": {
+                  "order_id": "WH-10316"
+                },
+                "name": "lookup_order"
+              }
+            ],
+            "tool_responses": [],
+            "intermediate_responses": []
+          },
+          "creation_timestamp": 0.0
+        }
+      ],
+      "session_input": {
+        "app_name": "wendlow_support",
+        "user_id": "ethan",
+        "state": {}
+      },
+      "creation_timestamp": 0.0,
+      "final_session_state": {}
     }
   ],
   "creation_timestamp": 0.0

@@ -58,6 +58,17 @@ ORDERS: dict[str, dict] = {
         "delivered_days_ago": 12,
         "status": "delivered",
     },
+    "WH-10316": {  # Chapter 20: outside the return window
+        "account": "ethan",
+        "customer": "Ethan Brooks",
+        "region": "US",
+        "items": [
+            {"sku": "SMART-KETTLE", "name": "Wendlow smart kettle", "qty": 1, "price": "89.00"}
+        ],
+        "order_discount_rate": "0",
+        "delivered_days_ago": 45,
+        "status": "delivered",
+    },
 }
 # [end:orders]
 

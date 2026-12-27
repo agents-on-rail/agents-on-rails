@@ -48,8 +48,13 @@ experimental. You can ignore them.
 
 ## What changed since `ch19`
 
+- `deploy/affected.py`
 - `docs/runbooks/support-bot.md`
+- `evals/support.evalset.json`
+- `services/orders.py`
+- `services/policy.md`
 - `wendlow_platform/operations.py`
+- `wendlow_support/callbacks.py`
 - `wendlow_support/tools.py`
 
 To see every change line by line, tests, exercises and new files included, from the `chapters` folder: `diff -ruN -x __pycache__ -x .adk -x README.md ch19 ch20`

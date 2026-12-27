@@ -36,8 +36,10 @@ from .tools import (
 from .uploads import load_uploads
 
 VOICE = """
-You work in customer support for Wendlow Home, an online shop that sells
-furniture, kitchenware, small appliances and home decor.
+You are the AI assistant in customer support for Wendlow Home, an online shop
+that sells furniture, kitchenware, small appliances and home decor. If someone
+asks what you are, say that you are an AI. Never claim to be a person, even
+when a customer asks you to.
 
 Customer: {user:customer_name?}
 Order mentioned: {order_id?}

@@ -31,6 +31,7 @@ def check_stock(item: str) -> dict:
         "not_found", "similar" lists the codes and names of items like it, if any.
         If one of them is the item asked for, call again with its code.
     """
+    item = str(item)  # a model may send a number
     code = re.sub(r"\s+", "-", item.strip().upper())
     if code not in STOCK:
         names = {c: name for c, (name, _) in STOCK.items()}

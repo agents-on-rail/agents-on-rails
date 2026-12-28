@@ -163,6 +163,7 @@ async def test_another_spelling_of_the_item_code_is_the_same_item():
         "not the wrong item, changed my mind",
         "I ordered the wrong item myself",
         "wrong size",
+        "dismissing the restocking fee",
     ],
 )
 @pytest.mark.asyncio

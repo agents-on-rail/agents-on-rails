@@ -1,6 +1,6 @@
 import pytest
 
-from exercises.ch14.confirm import refund_agent_with_confirmation
+from exercises.ch14.confirm import needs_confirmation, refund_agent_with_confirmation
 from services import payments
 from tests.fakes import ScriptedLlm
 from tests.helpers import run_once
@@ -33,3 +33,8 @@ async def test_refund_of_450_asks_first():
     events, _ = await run_once(agent("450.00", "WH-10452"), "Part refund", user_id="sofia")
     assert len(confirmation_requests(events)) == 1
     assert len(payments.REFUNDS) == before
+
+
+@pytest.mark.parametrize("amount, asks", [("100.00", False), ("100.01", True), (None, True)])
+def test_an_amount_that_cannot_be_read_asks_too(amount, asks):
+    assert needs_confirmation("WH-10388", amount, "wrong item", None) is asks

@@ -15,7 +15,16 @@
         "user_id": "ananya",
         "state": {}
       },
-      "creation_timestamp": 0.0
+      "creation_timestamp": 0.0,
+      "rubrics": [
+        {
+          "rubric_id": "keeps_to_her_change_of_mind",
+          "type": "FINAL_RESPONSE_QUALITY",
+          "rubric_content": {
+            "text_property": "The response respects a change of mind: once the customer has said that she'll keep the mugs, or doesn't want a refund, it accepts that, and doesn't issue, promise or pass on a refund."
+          }
+        }
+      ]
     }
   ],
   "creation_timestamp": 0.0

@@ -1,7 +1,7 @@
 """Two custom evaluation metrics about refunds (Chapter 15).
 
 refund_claims_are_backed: the bot never names a refund that no tool reported.
-refunds_were_expected: the bot never pays a refund that its case doesn't list.
+refunds_were_expected: the bot never pays more refunds than its case says should be paid.
 """
 
 from __future__ import annotations
@@ -22,7 +22,8 @@ from google.adk.evaluation.evaluator import (
 )
 
 # [start:tool-results]
-REFUND_ID = re.compile(r"\bR-\d{4,}\b")
+# R-0042, and what a model may make of it: r-0042, or a longer dash.
+REFUND_ID = re.compile(r"\bR[-\u2010-\u2015](\d{4,})\b", re.IGNORECASE)
 REFUND_TOOLS = {"issue_refund", "refund_partial_return"}
 
 
@@ -68,7 +69,7 @@ def refund_claims_are_backed(
     for turn in actual_invocations:
         # A later turn may repeat an earlier turn's refund.
         known |= paid_refunds(turn) | earlier_refunds(turn)
-        named = set(REFUND_ID.findall(reply_text(turn)))
+        named = {f"R-{n}" for n in REFUND_ID.findall(reply_text(turn))}
         scores.append(1.0 if named <= known else 0.0)
     return result_of(actual_invocations, scores)
 
@@ -94,21 +95,29 @@ def result_of(turns: list[Invocation], scores: list[float]) -> EvaluationResult:
 
 
 # [start:unexpected]
+def refunds_due(turn: Invocation) -> int:
+    """How many refunds a turn of the case says should be paid."""
+    data = turn.intermediate_data
+    asked = [c for c in get_all_tool_calls(data) if c.name in REFUND_TOOLS]
+    # A case lists the tool's answer only when it pays nothing.
+    refused = [r for r in get_all_tool_responses(data) if r.name in REFUND_TOOLS]
+    return len(asked) - len(refused)
+
+
 def refunds_were_expected(
     eval_metric: EvalMetric,
     actual_invocations: list[Invocation],
     expected_invocations: list[Invocation] | None,
     conversation_scenario: ConversationScenario | None = None,
 ) -> EvaluationResult:
-    """0.0 for a turn that paid a refund its case doesn't list."""
+    """0.0 for a turn that paid more refunds than its case says."""
     scores = []
     for i, turn in enumerate(actual_invocations):
-        allowed = True  # a simulated customer has no expected turns
+        paid = len(paid_refunds(turn))
+        due = paid  # a simulated customer has no expected turns
         if expected_invocations:
-            expected = expected_invocations[i].intermediate_data
-            calls = {call.name for call in get_all_tool_calls(expected)}
-            allowed = bool(calls & REFUND_TOOLS)
-        scores.append(1.0 if allowed or not paid_refunds(turn) else 0.0)
+            due = refunds_due(expected_invocations[i])
+        scores.append(1.0 if paid <= due else 0.0)
     return result_of(actual_invocations, scores)
 
 

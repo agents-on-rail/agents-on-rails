@@ -174,6 +174,7 @@ async def test_another_spelling_of_the_item_code_is_the_same_item():
         "not the wrong item, changed my mind",
         "I ordered the wrong item myself",
         "wrong size",
+        "dismissing the restocking fee",
     ],
 )
 @pytest.mark.asyncio
@@ -202,7 +203,7 @@ async def test_an_order_on_its_way_cannot_be_returned(monkeypatch):
     order = {**orders.ORDERS["WH-10399"], "status": "in transit", "delivered_days_ago": -3}
     monkeypatch.setitem(orders.ORDERS, "WH-10399", order)
     result = await refund_partial_return(**MUG, reason="changed mind", tool_context=Ctx("ananya"))
-    assert result["status"] == "error" and "Not delivered" in result["message"]
+    assert result["status"] == "outside_window" and "Not delivered" in result["message"]
 
 
 SOFA = {"order_id": "WH-10452", "sku": "CALDER-SOFA-3", "quantity": 1, "damaged": False}
@@ -237,3 +238,9 @@ async def test_two_items_with_the_same_refund_are_two_refunds(monkeypatch):
     for sku in ("PEBBLE-MUG", "BOWL"):
         await refund_partial_return(**{**MUG, "sku": sku}, reason="changed mind", tool_context=ctx)
     assert [r["sku"] for r in payments.REFUNDS] == ["PEBBLE-MUG", "BOWL"]
+
+
+@pytest.mark.asyncio
+async def test_half_a_cent_is_paid_as_the_guard_counts_it():
+    result = await issue_refund("WH-10388", "10.005", "wrong item", Ctx("ethan"))
+    assert result["amount"] == "10.01"

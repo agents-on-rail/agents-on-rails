@@ -37,15 +37,16 @@ def test_stock_agent_is_offered_over_a2a():
     assert "check_stock" in [skill["name"] for skill in card["skills"]]
 
 
-def test_the_card_gives_the_address_it_is_told(monkeypatch):
-    monkeypatch.setenv("WENDLOW_STOCK_URL", "https://stock.wendlowhome.example")
+@pytest.mark.parametrize("scheme, port", [("https", 443), ("http", 80)])
+def test_the_card_gives_the_address_it_is_told(monkeypatch, scheme, port):
+    monkeypatch.setenv("WENDLOW_STOCK_URL", f"{scheme}://stock.wendlowhome.example")
     try:
         with TestClient(importlib.reload(a2a_server).a2a_app) as client:
             card = client.get(CARD).json()
     finally:
         monkeypatch.undo()
         importlib.reload(a2a_server)
-    assert card["supportedInterfaces"][0]["url"] == "https://stock.wendlowhome.example:443"
+    assert card["supportedInterfaces"][0]["url"] == f"{scheme}://stock.wendlowhome.example:{port}"
 
 
 def test_a2a_callers_meet_the_policy(monkeypatch):

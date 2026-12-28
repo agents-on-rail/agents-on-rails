@@ -9,6 +9,8 @@ from google.adk import Runner
 from google.adk.events import Event, get_active_events
 from google.adk.sessions import BaseSessionService
 
+from .guardrails import INTERNAL_AGENTS
+
 
 @dataclass(frozen=True)
 class Affected:
@@ -31,7 +33,8 @@ async def find_affected(
     sessions: BaseSessionService,
     app_name: str,
     pattern: str,
-    since: float = 0,
+    since: float = 0,  # in seconds since 1970, as events count time
+    internal: frozenset[str] = INTERNAL_AGENTS,  # customers don't read these
 ) -> list[Affected]:
     """Every reply since a time, in any conversation, that matches a pattern."""
     found = []
@@ -44,7 +47,9 @@ async def find_affected(
         # Turns that were already undone are left out.
         for event in get_active_events(session.events) if session else []:
             text = shown_text(event)
-            if event.timestamp < since or not re.search(pattern, text, re.I):
+            if event.timestamp < since or event.author in internal:
+                continue
+            if not re.search(pattern, text, re.I):
                 continue
             run_id = event.invocation_id
             found.append(Affected(**who, invocation_id=run_id, reply=text))
@@ -64,10 +69,10 @@ async def undo_turn(runner: Runner, item: Affected, refile: bool = False) -> boo
     who = {"user_id": item.user_id, "session_id": item.session_id}
     sessions, app = runner.session_service, runner.app_name
     session = await sessions.get_session(app_name=app, **who)
-    live = {event.invocation_id for event in get_active_events(session.events)}
+    events = get_active_events(session.events) if session else []
     run_id = item.invocation_id
-    if run_id not in live:
-        return False  # already undone: a second rewind would bring turns back
+    if run_id not in {event.invocation_id for event in events}:
+        return False  # deleted or undone: a second rewind would bring turns back
     await runner.rewind_async(**who, rewind_before_invocation_id=run_id)
     if refile:  # file it in memory again, without the turns that are gone
         session = await sessions.get_session(app_name=app, **who)

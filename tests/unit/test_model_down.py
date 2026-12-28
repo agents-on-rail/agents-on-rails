@@ -32,9 +32,10 @@ class FailsAfterTheTool(UnavailableLlm):
     """Asks for a refund, and is down when it should write the reply."""
 
     args: dict
+    times: int = 1  # how often it asks
 
     async def generate_content_async(self, llm_request, stream=False):
-        if self.calls == 0:
+        if self.calls < self.times:
             self.calls += 1
             asks = ScriptedLlm(replies=[("refund_partial_return", self.args)])
             async for response in asks.generate_content_async(llm_request):
@@ -69,6 +70,14 @@ async def test_a_refund_paid_before_the_failure_is_reported():
     reply = texts(events, "refund_agent")[-1]
     assert [r["amount"] for r in payments.REFUNDS] == ["25.65"]
     assert "$25.65 (R-0001) is issued" in reply and "try again" not in reply
+
+
+@pytest.mark.asyncio
+async def test_a_refund_asked_for_twice_is_named_once():
+    down = with_model("refund", "refund_agent", FailsAfterTheTool(args=MUGS, times=2))
+    events, _ = await run_once(down, "Yes, please refund the two mugs", user_id="ananya")
+    assert len(payments.REFUNDS) == 1
+    assert texts(events, "refund_agent")[-1].count("R-0001") == 1
 
 
 @pytest.mark.asyncio

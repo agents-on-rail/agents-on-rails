@@ -117,6 +117,7 @@ def _mentions_damage(text: str) -> bool:
 
 
 # [start:photo-rule]
+UPLOADED = re.compile(r'\[Uploaded Artifact: "[^"\n]*"\]')
 OUR_MISTAKES = (
     "wrong item", "wrong color", "wrong colour", "missing", "never arrived",
 )  # fmt: skip
@@ -127,12 +128,13 @@ CHANGE_OF_MIND = (
 
 def _reports_damage(reason: str, tool_context: ToolContext) -> bool:
     """True if the reason, or anything the customer wrote, mentions damage."""
-    said = [reason]
+    said = []
     for event in tool_context.session.events:
         if event.author == "user" and event.content:
             said += [part.text for part in event.content.parts or [] if part.text]
-    said = [text for text in said if not text.startswith("[Uploaded ")]
-    return any(_mentions_damage(text) for text in said)
+    # The plugin's note for a file isn't the customer's words, but its name.
+    said = [text for text in said if not UPLOADED.fullmatch(text)]
+    return any(_mentions_damage(text) for text in [reason, *said])
 
 
 def _needs_photo(reason: str, tool_context: ToolContext) -> bool:
@@ -155,7 +157,8 @@ NOT_OUR_MISTAKE = (  # "nothing is missing", "not the wrong item", "I ordered th
 def _our_mistake(reason: str) -> bool:
     """True if the reason names a mistake of ours, and not that there was none."""
     text = re.sub(NOT_OUR_MISTAKE, "", reason.lower().replace("\u2019", "'"))
-    return any(words in text for words in OUR_MISTAKES)
+    # From the start of a word: "missing", but not "dismissing".
+    return bool(re.search(rf"\b(?:{'|'.join(OUR_MISTAKES)})", text))
 
 
 NEEDS_PHOTO = {
@@ -293,6 +296,15 @@ def _refunds_told(event) -> list[str]:
 # [end:already-paid]
 
 
+def returned_already(order: dict, item: dict) -> dict | None:
+    """Nobody can return more of an item than they bought."""
+    bought = next(i["qty"] for i in order["items"] if i["sku"] == item["sku"])
+    returned = payments.returned_so_far(order["order_id"], item["sku"])
+    if returned + item["quantity"] <= bought:
+        return None
+    return {"status": "error", "message": f"Already refunded: {returned} of the {bought} bought."}
+
+
 # [start:pay]
 def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, **item) -> dict:
     """Every refund ends here: the checks on the order and the amount, then the payment.
@@ -310,14 +322,8 @@ def _pay(order_id: str, amount: str, reason: str, tool_context: ToolContext, **i
     request_id = request_key(tool_context.invocation_id, order["order_id"], value, item)
     if earlier := already_paid(order["order_id"], value, item, tool_context):
         return {"status": "refunded", **payments.receipt(earlier)}
-    if item:  # a partial return: nobody can return more than they bought
-        bought = next(i["qty"] for i in order["items"] if i["sku"] == item["sku"])
-        returned = payments.returned_so_far(order["order_id"], item["sku"])
-        if returned + item["quantity"] > bought:
-            return {
-                "status": "error",
-                "message": f"Already refunded: {returned} of the {bought} bought.",
-            }
+    if item and (problem := returned_already(order, item)):  # a partial return
+        return problem
     so_far = payments.refunded_so_far(order["order_id"])
     left = orders.order_total(order) - so_far
     if not value.is_finite() or not 0 < value <= left:  # "NaN" is a Decimal too
@@ -424,7 +430,8 @@ async def refund_partial_return(
 
 async def return_problem(damaged: bool, reason: str, tool_context: ToolContext) -> dict | None:
     """What refund_partial_return checks after the quote: why it can't be refunded, or None."""
-    reason = str(reason or "")
+    if reason is None:  # the model left it out
+        return {"status": "error", "message": 'Give a short reason, such as "changed mind".'}
     if not damaged and _mentions_damage(reason):
         return {"status": "error", "message": "The reason says damaged: set damaged to True."}
     if damaged or _reports_damage(reason, tool_context):  # the model's word, or the customer's

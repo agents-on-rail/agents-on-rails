@@ -30,7 +30,7 @@ a2a_app = to_a2a(
     app.root_agent,
     protocol=address.scheme,
     host=address.hostname,
-    port=address.port or 443,
+    port=address.port or (443 if address.scheme == "https" else 80),
     runner=runner,
 )
 # [end:expose]

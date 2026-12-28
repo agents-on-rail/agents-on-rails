@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from google.adk.apps import App
 from google.adk.models import FallbackModel
+from google.adk.tools.base_tool import BaseTool
 
 from .guardrails import WendlowPolicyPlugin
 from .registry import REGISTRY, RISKS, STATUSES, AgentRecord
@@ -25,8 +26,8 @@ class PlatformError(ValueError):
 def find_agents(root) -> list:
     """Every agent the App can reach: workflow steps, sub-agents, and agents used as tools.
 
-    It can't see an agent that a function starts with ctx.run_node(), or a model that a
-    callback changes during a run. Those need a review.
+    It can't see an agent that a function starts with ctx.run_node(), one that a toolset
+    returns, or a model that a callback changes during a run. Those need a review.
     """
     found, seen, todo = [], set(), [root]
     while todo:
@@ -34,23 +35,32 @@ def find_agents(root) -> list:
         if node is None or id(node) in seen:  # two agents may use each other
             continue
         seen.add(id(node))
-        if hasattr(node, "model"):
+        check_agent_tool(node)
+        if hasattr(node, "model") and not isinstance(node, BaseTool):
             found.append(node)
         graph = getattr(node, "graph", None)  # a workflow's steps, however they're written
         todo += graph.nodes if graph else []
-        todo.append(getattr(node, "_node", None))  # the agent inside a parallel worker
         todo += getattr(node, "sub_agents", None) or []
-        for tool in getattr(node, "tools", None) or []:
-            if not getattr(tool, "include_plugins", True):
-                raise PlatformError(f"{tool.name}: include_plugins=False switches the policy off")
-            todo.append(getattr(tool, "agent", None))
+        todo += getattr(node, "tools", None) or []
+        # What ADK wraps: an agent as a tool, a tool as a step, a workflow as a tool, and
+        # the agent inside a parallel worker.
+        todo += [getattr(node, name, None) for name in ("agent", "tool", "node", "_node")]
     return found
+
+
+def check_agent_tool(tool) -> None:
+    """An agent used as a tool keeps the policy, and its answer goes back to its caller."""
+    if not getattr(tool, "include_plugins", True):
+        raise PlatformError(f"{tool.name}: include_plugins=False switches the policy off")
+    if getattr(tool, "skip_summarization", False):
+        raise PlatformError(f"{tool.name}: skip_summarization=True skips the check on replies")
 
 
 def model_names(model) -> list[str]:
     """The names behind an agent's model: one, or all those of a FallbackModel."""
-    models = model.models if isinstance(model, FallbackModel) else [model]
-    return [m if isinstance(m, str) else m.model for m in models]
+    if isinstance(model, FallbackModel):  # which may hold another one
+        return [name for one in model.models for name in model_names(one)]
+    return [model if isinstance(model, str) else model.model]
 
 
 def check_record(record: AgentRecord) -> None:
@@ -73,8 +83,8 @@ def check_allow_list(record: AgentRecord, allowed_tools: dict[str, set[str]]) ->
     """A list for this App, even an empty one: never another team's by default."""
     if allowed_tools is None:
         raise PlatformError(f"{record.name}: list the tools each agent may use, even if none")
-    if any(isinstance(tools, str) for tools in allowed_tools.values()):
-        raise PlatformError(f'{record.name}: write {{"a_tool"}}, a set, not "a_tool"')
+    if not all(isinstance(tools, (set, frozenset)) for tools in allowed_tools.values()):
+        raise PlatformError(f'{record.name}: write each agent\'s tools as a set, {{"a_tool"}}')
 
 
 def check_models(record: AgentRecord, root_agent, app_settings: dict) -> None:

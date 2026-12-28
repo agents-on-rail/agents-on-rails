@@ -44,12 +44,22 @@ def test_every_service_follows_its_address(monkeypatch, tmp_path):
     assert type(runner.memory_service).__name__ == "SqliteMemoryService"
 
 
-@pytest.mark.parametrize("name", ["WENDLOW_ARTIFACT_URI", "WENDLOW_MEMORY_URI"])
+@pytest.mark.parametrize(
+    "name", ["WENDLOW_SESSION_URI", "WENDLOW_ARTIFACT_URI", "WENDLOW_MEMORY_URI"]
+)
 def test_a_mistyped_address_stops_the_start(monkeypatch, name):
     monkeypatch.setenv(name, "gcs://wendlow:secret@bucket")
     with pytest.raises(ValueError, match=name) as failure:
         client.make_runner()
     assert "secret" not in str(failure.value)
+
+
+@pytest.mark.parametrize("name", ["WENDLOW_SESSION_URI", "WENDLOW_MEMORY_URI"])
+@pytest.mark.parametrize("address", ["sqlite://", "sqlite://sessions.db", "sqlite:sessions.db"])
+def test_sqlite_with_too_few_slashes_stops_the_start(monkeypatch, name, address):
+    monkeypatch.setenv(name, address)  # ADK would keep the sessions in memory, and not say so
+    with pytest.raises(ValueError, match=f"{name}: sqlite needs three slashes"):
+        client.make_runner()
 
 
 def test_a_blank_address_means_in_memory(monkeypatch):

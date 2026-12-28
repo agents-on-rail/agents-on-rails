@@ -31,7 +31,10 @@ log = logging.getLogger(__name__)
 # [start:runner]
 def service_uri(name: str) -> str:
     """Where a service keeps its data: from the environment, or in memory."""
-    return os.environ.get(name, "").strip() or "memory://"
+    uri = os.environ.get(name, "").strip() or "memory://"
+    if uri.startswith("sqlite:") and not uri.startswith("sqlite:///"):
+        raise ValueError(f"{name}: sqlite needs three slashes, sqlite:///")
+    return uri
 
 
 def make_runner() -> Runner:
@@ -39,14 +42,16 @@ def make_runner() -> Runner:
     services = get_service_registry()
     session_uri = service_uri("WENDLOW_SESSION_URI")
     sessions = services.create_session_service(session_uri)
-    if sessions is None:  # not in ADK's list, such as postgresql+asyncpg://
+    if sessions is None and "+" in session_uri.split(":")[0]:
+        # A database that isn't in ADK's list, such as postgresql+asyncpg://.
         # Imported here: it needs sqlalchemy, which only the deployed image has.
         from google.adk.sessions import DatabaseSessionService
 
         sessions = DatabaseSessionService(db_url=session_uri)
     files = services.create_artifact_service(service_uri("WENDLOW_ARTIFACT_URI"))
     memory = services.create_memory_service(service_uri("WENDLOW_MEMORY_URI"))
-    for name, service in (("ARTIFACT", files), ("MEMORY", memory)):
+    found = {"SESSION": sessions, "ARTIFACT": files, "MEMORY": memory}
+    for name, service in found.items():
         if service is None:  # a mistyped address: stop, and don't print it
             raise ValueError(f"WENDLOW_{name}_URI isn't an address ADK knows")
     return Runner(
@@ -100,6 +105,12 @@ def waiting_requests(session) -> list[dict]:
     ]
 
 
+async def _still_waiting(runner, who: dict, item: dict) -> bool:
+    """True if nobody has settled or canceled this request."""
+    session = await runner.session_service.get_session(app_name=app.name, **who)
+    return session is not None and item in waiting_requests(session)
+
+
 async def _queue_approvals(runner, who: dict) -> None:
     """Keep the supervisors' queue up to date with one conversation."""
     session = await runner.session_service.get_session(app_name=app.name, **who)
@@ -136,11 +147,14 @@ async def _run(
     message=None,
     run_id=None,
     stop=None,
+    answered=None,  # Chapter 14: the request that a supervisor's message answers
 ) -> list[str]:
     """One run of the bot, for a new message or for a run that is resumed."""
     who = {"user_id": user_id, "session_id": session_id}
     replies = []
     async with LOCKS.setdefault(session_id, asyncio.Lock()):  # one at a time
+        if answered and not await _still_waiting(runner, who, answered):
+            raise LookupError("this request was already settled, or canceled")
         try:
             async for event in runner.run_async(
                 **who,
@@ -214,7 +228,12 @@ async def resume(
     run_id: str,
 ) -> list[str]:
     """Finish a run that was cut off; return what the customer should see."""
-    return await _run(runner, user_id, session_id, run_id=run_id)
+    who = {"user_id": user_id, "session_id": session_id}
+    sessions = runner.session_service
+    session = await sessions.get_session(app_name=app.name, **who)
+    if not session or run_id not in {e.invocation_id for e in session.events}:
+        raise LookupError("no such conversation or run for this customer")
+    return await _run(runner, **who, run_id=run_id)
 
 
 # [end:resume]
@@ -228,10 +247,6 @@ async def decide(runner: Runner, item: dict, decision: dict) -> list[str]:
     if not may_decide(checked.supervisor, item["user_id"]):
         raise PermissionError(f"{checked.supervisor!r} can't decide this refund")
     who = {"user_id": item["user_id"], "session_id": item["session_id"]}
-    sessions = runner.session_service
-    session = await sessions.get_session(app_name=app.name, **who)
-    if session is None or item not in waiting_requests(session):
-        raise LookupError("this request was already settled, or canceled")
     response = types.FunctionResponse(
         id=item["call_id"],
         name="adk_request_input",
@@ -239,11 +254,19 @@ async def decide(runner: Runner, item: dict, decision: dict) -> list[str]:
     )
     part = types.Part(function_response=response)
     message = types.Content(role="user", parts=[part])
-    run_id = item["invocation_id"]
-    return await _run(runner, **who, message=message, run_id=run_id)
+    # _run takes one answer at a time, and only while the request is waiting.
+    run = {"run_id": item["invocation_id"], "answered": item}
+    return await _run(runner, **who, message=message, **run)
 
 
 # [end:decide]
+
+
+def check_model_armor() -> None:
+    """Stop if the template is only in .env: the bot was built before .env was read (Ch 16)."""
+    name = "WENDLOW_MODEL_ARMOR_TEMPLATE"
+    if os.environ.get(name) and not any(p.name == "model_armor" for p in app.plugins):
+        sys.exit(f"Model Armor is off: {name} is only in .env. Set it with export, and try again.")
 
 
 def _typed() -> str:
@@ -267,4 +290,5 @@ if __name__ == "__main__":
     # adk web and adk run read .env for you; plain Python doesn't. This looks in the current
     # folder and each one above it, as they do, so it finds ~/agents-on-rails/.env.
     load_dotenv(find_dotenv(usecwd=True))
+    check_model_armor()
     asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "olivia"))

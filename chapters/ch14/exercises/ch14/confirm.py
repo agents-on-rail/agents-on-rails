@@ -15,7 +15,7 @@ def needs_confirmation(order_id: str, amount: str, reason: str, tool_context: To
     """Ask the customer to confirm refunds over $100, and any amount we cannot read."""
     try:
         return Decimal(amount) > CONFIRM_ABOVE
-    except (InvalidOperation, ValueError):
+    except (InvalidOperation, ValueError, TypeError):  # text, or nothing at all
         return True
 
 

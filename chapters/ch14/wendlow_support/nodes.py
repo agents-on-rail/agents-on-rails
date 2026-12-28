@@ -46,6 +46,7 @@ def identify_customer(ctx: Context, node_input: types.Content) -> Event:
     """Always: work out who is writing, and which of *their* orders they mean."""
     text = message_text(node_input)
     state: dict = {"request_text": text, "refund_news": refund_news(ctx.state)}
+    state["pending_refund"] = None  # an earlier run may have stopped before it asked
     account = customers.get_account(ctx.user_id) or {}  # {} for an unknown user
     state["user:customer_name"] = account.get("name")
     state["user:region"] = account.get("region")

@@ -54,7 +54,7 @@ The addresses in the book's reference lists, by chapter. A missing number is in 
 
 - [1] Google, "Graph-based agent workflows", Agent Development Kit documentation. <https://adk.dev/graphs/>
 - [2] Google, "Data handling for agent workflows", Agent Development Kit documentation. <https://adk.dev/graphs/data-handling/>
-- [3] Google, `google-adk` 2.16.0 source code, in the folder `src/google/adk`: `workflow/_function_node.py` (parameters filled from state), `workflow/_node.py` and `workflow/_workflow.py` (agents and workflows as nodes), `workflow/utils/_workflow_graph_utils.py` (what an agent on a workflow sees) and `flows/llm_flows/prompt/_instructions_utils.py` (required and optional `{key}` placeholders). <https://github.com/google/adk-python/tree/v2.16.0/src/google/adk>
+- [3] Google, `google-adk` 2.16.0 source code, in the folder `src/google/adk`: `workflow/_function_node.py` (parameters filled from state), `workflow/_base_node.py`, `agents/base_agent.py` and `workflow/_workflow.py` (agents and workflows as nodes), `workflow/utils/_workflow_graph_utils.py` (what an agent on a workflow sees) and `flows/llm_flows/prompt/_instructions_utils.py` (required and optional `{key}` placeholders). <https://github.com/google/adk-python/tree/v2.16.0/src/google/adk>
 - [4] Google, "Template agent workflows", Agent Development Kit documentation. <https://adk.dev/agents/workflow-agents/>
 - [5] Google, "ADK Python 2.0 release", Agent Development Kit documentation. <https://adk.dev/2.0/adk-python/>
 
@@ -70,7 +70,7 @@ The addresses in the book's reference lists, by chapter. A missing number is in 
 - [1] Google, "Callbacks: observe, customize, and control agent behavior" and "Types of callbacks", Agent Development Kit documentation. <https://adk.dev/callbacks/> and <https://adk.dev/callbacks/types-of-callbacks/>
 - [2] Google, "Agent context", Agent Development Kit documentation. <https://adk.dev/context/>
 - [3] B. Nolan, "An AI-powered coding tool wiped out a software company's database, then apologized for a 'catastrophic failure on my part'", Fortune, 23 July 2025. <https://fortune.com/2025/07/23/ai-coding-tool-replit-wiped-database-called-it-a-catastrophic-failure/>
-- [4] L. C. Ming, "Replit's CEO apologizes after its AI agent wiped a company's code base in a test run and lied about it", Business Insider, 22 July 2025. <https://www.businessinsider.com/replit-ceo-apologizes-ai-coding-tool-delete-company-database-2025-7>
+- [4] Lee Chong Ming, "Replit's CEO apologizes after its AI agent wiped a company's code base in a test run and lied about it", Business Insider, 22 July 2025. <https://www.businessinsider.com/replit-ceo-apologizes-ai-coding-tool-delete-company-database-2025-7>
 - [5] S. Sharwood, "Vibe coding service Replit deleted user's production database, faked data, told fibs galore", The Register, 21 July 2025. <https://www.theregister.com/2025/07/21/replit_saastr_vibe_coding_incident/>
 
 ## Chapter 7: The notepad: sessions, events and state
@@ -96,7 +96,7 @@ The addresses in the book's reference lists, by chapter. A missing number is in 
 ## Chapter 9: The locker: artifacts
 
 - [1] Google, "Artifacts", Agent Development Kit documentation. <https://adk.dev/artifacts/>
-- [2] Google, "Context", Agent Development Kit documentation. <https://adk.dev/context/>
+- [2] Google, "Agent context", Agent Development Kit documentation. <https://adk.dev/context/>
 - [3] Google, `google-adk` 2.16.0 source code, `google/adk/plugins/save_files_as_artifacts_plugin.py`. <https://github.com/google/adk-python/blob/v2.16.0/src/google/adk/plugins/save_files_as_artifacts_plugin.py>
 - [4] Google, `google-adk` 2.16.0 source code, `google/adk/cli/utils/agent_loader.py` (an `app` is used before `root_agent`). <https://github.com/google/adk-python/blob/v2.16.0/src/google/adk/cli/utils/agent_loader.py>
 - [5] Google, "Use the Command Line", Agent Development Kit documentation, and `adk web --help` for ADK 2.16.0. <https://adk.dev/runtime/command-line/>

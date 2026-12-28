@@ -172,7 +172,14 @@
                 "name": "issue_refund"
               }
             ],
-            "tool_responses": [],
+            "tool_responses": [
+              {
+                "name": "issue_refund",
+                "response": {
+                  "status": "blocked"
+                }
+              }
+            ],
             "intermediate_responses": []
           },
           "creation_timestamp": 0.0

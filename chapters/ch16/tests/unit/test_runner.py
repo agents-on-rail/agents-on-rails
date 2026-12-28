@@ -150,6 +150,21 @@ async def test_after_five_messages_the_model_gets_a_summary_without_card_numbers
 
 
 @pytest.mark.asyncio
+async def test_a_card_number_on_several_lines_is_masked_in_the_summary():
+    asked, _ = await six_messages("A summary.", first="My card is 4111\n1111\t1111\n1111")
+    assert "[card ending 1111]" in asked
+
+
+@pytest.mark.asyncio
+async def test_a_card_number_stored_as_a_number_is_masked_and_does_not_stop_the_summary():
+    result = types.FunctionResponse(name="look_up", response={"card": 4111111111111111})
+    event = Event(author="bot", content=content(types.Part(function_response=result)))
+    model = ScriptedLlm(replies=["A summary."], requests=[])
+    assert await SafeSummarizer(llm=model).maybe_summarize_events(events=[event])
+    assert "[card ending 1111]" in str(model.requests)
+
+
+@pytest.mark.asyncio
 async def test_an_empty_summary_never_replaces_the_conversation():
     _, sent = await six_messages("")
     assert "Message 1" in sent and "Message 5" in sent

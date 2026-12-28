@@ -111,6 +111,7 @@ def _mentions_damage(text: str) -> bool:
 
 
 # [start:photo-rule]
+UPLOADED = re.compile(r'\[Uploaded Artifact: "[^"\n]*"\]')
 OUR_MISTAKES = (
     "wrong item", "wrong color", "wrong colour", "missing", "never arrived",
 )  # fmt: skip
@@ -121,12 +122,13 @@ CHANGE_OF_MIND = (
 
 def _reports_damage(reason: str, tool_context: ToolContext) -> bool:
     """True if the reason, or anything the customer wrote, mentions damage."""
-    said = [reason]
+    said = []
     for event in tool_context.session.events:
         if event.author == "user" and event.content:
             said += [part.text for part in event.content.parts or [] if part.text]
-    said = [text for text in said if not text.startswith("[Uploaded ")]
-    return any(_mentions_damage(text) for text in said)
+    # The plugin's note for a file isn't the customer's words, but its name.
+    said = [text for text in said if not UPLOADED.fullmatch(text)]
+    return any(_mentions_damage(text) for text in [reason, *said])
 
 
 def _needs_photo(reason: str, tool_context: ToolContext) -> bool:
@@ -149,7 +151,8 @@ NOT_OUR_MISTAKE = (  # "nothing is missing", "not the wrong item", "I ordered th
 def _our_mistake(reason: str) -> bool:
     """True if the reason names a mistake of ours, and not that there was none."""
     text = re.sub(NOT_OUR_MISTAKE, "", reason.lower().replace("\u2019", "'"))
-    return any(words in text for words in OUR_MISTAKES)
+    # From the start of a word: "missing", but not "dismissing".
+    return bool(re.search(rf"\b(?:{'|'.join(OUR_MISTAKES)})", text))
 
 
 NEEDS_PHOTO = {

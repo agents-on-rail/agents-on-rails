@@ -2,6 +2,7 @@ from dataclasses import replace
 
 from exercises.ch19.retire import retire, retirement_plan
 from wendlow_platform import REGISTRY
+from wendlow_platform.lifecycle import move
 from wendlow_stock.agent import app  # noqa: F401  (registers the stock agent)
 
 
@@ -17,8 +18,16 @@ def test_plan_starts_with_callers_and_ends_with_the_register():
     assert plan[-1] == "mark it retired in the register"
 
 
-def test_retiring_a_live_agent_pauses_it_first():
+def test_retiring_a_live_agent_pauses_it_first(monkeypatch):
+    moves = []
+
+    def noted(record, status):
+        moves.append(status)
+        return move(record, status)
+
+    monkeypatch.setattr("exercises.ch19.retire.move", noted)
     live = replace(REGISTRY["wendlow_stock"], status="live")
     REGISTRY["wendlow_stock"] = live
     assert retire(live).status == "retired"
+    assert moves == ["paused", "retired"]
     assert REGISTRY["wendlow_stock"].status == "retired"

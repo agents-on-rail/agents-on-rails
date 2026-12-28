@@ -16,6 +16,8 @@ from wendlow_stock.agent import app as stock_app
 from wendlow_stock.agent import check_stock
 from wendlow_support.agent import app as support_app
 
+TWO = ["gemini-3.8-flash", "gemini-flash-latest"]  # the second one isn't approved
+
 
 def record(name="sales_helper", owner="Sales operations lead", risk="low"):
     return AgentRecord(name=name, owner=owner, purpose="Test.", risk=risk, data=())
@@ -74,6 +76,9 @@ def test_both_apps_are_registered_with_owners():
         lambda: Workflow(name="w", edges=[("START", step, {"a": (helper(), rogue())})]),
         lambda: Workflow(name="w", edges=[("START", flow(rogue()))]),  # a workflow in a workflow
         lambda: flow(rogue(parallel_worker=True)),
+        lambda: flow(AgentTool(agent=rogue())),  # an agent as a tool, as a step
+        lambda: helper(tools=[flow(rogue())]),  # a workflow as a tool
+        lambda: helper(model=FallbackModel(models=[FallbackModel(models=TWO)])),
     ],
 )
 def test_unapproved_model_is_refused_wherever_it_is(root):
@@ -102,7 +107,8 @@ def test_agents_that_use_each_other_are_checked_once():
         (record("refused", risk="banana"), {}, "risk must be"),
         (record("wendlow_support"), {}, "another agent is registered"),
         (record("refused"), None, "list the tools"),
-        (record("refused"), {"helper": "undelete_customers"}, "a set"),
+        (record("refused"), {"helper": "undelete_customers"}, "as a set"),
+        (record("refused"), {"helper": {"delete_customer": False}}, "as a set"),
     ],
 )
 def test_a_record_or_allow_list_that_breaks_a_rule_is_refused(bad, allowed, why):
@@ -117,10 +123,13 @@ def test_an_app_that_adk_refuses_is_not_registered():
     assert "bad name!" not in REGISTRY
 
 
-def test_a_helper_cannot_be_taken_out_of_the_policy():
-    boss = helper("boss", tools=[AgentTool(agent=helper(), include_plugins=False)])
-    with pytest.raises(PlatformError, match="switches the policy off"):
-        build_app(record("refused"), boss, allowed_tools={"boss": {"helper"}})
+@pytest.mark.parametrize("setting", [{"include_plugins": False}, {"skip_summarization": True}])
+@pytest.mark.parametrize("boss", [lambda tool: helper("boss", tools=[tool]), flow])
+def test_a_helper_cannot_be_taken_out_of_the_policy(boss, setting):
+    [name] = setting
+    with pytest.raises(PlatformError, match=f"helper: {name}="):
+        root = boss(AgentTool(agent=helper(), **setting))
+        build_app(record("refused"), root, allowed_tools={"boss": {"helper"}})
 
 
 @pytest.mark.asyncio

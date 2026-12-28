@@ -164,6 +164,7 @@ async def test_another_spelling_of_the_item_code_is_the_same_item():
         "not the wrong item, changed my mind",
         "I ordered the wrong item myself",
         "wrong size",
+        "dismissing the restocking fee",
     ],
 )
 @pytest.mark.asyncio
@@ -227,3 +228,9 @@ async def test_two_items_with_the_same_refund_are_two_refunds(monkeypatch):
     for sku in ("PEBBLE-MUG", "BOWL"):
         await refund_partial_return(**{**MUG, "sku": sku}, reason="changed mind", tool_context=ctx)
     assert [r["sku"] for r in payments.REFUNDS] == ["PEBBLE-MUG", "BOWL"]
+
+
+@pytest.mark.asyncio
+async def test_half_a_cent_is_paid_as_the_guard_counts_it():
+    result = await issue_refund("WH-10388", "10.005", "wrong item", Ctx("ethan"))
+    assert result["amount"] == "10.01"

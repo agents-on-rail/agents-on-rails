@@ -98,11 +98,12 @@ def done_already(events: list, run: str) -> str:
         if event.invocation_id == run
         for r in event.get_function_responses()
     ]
-    done = [
+    paid = [
         f"Your refund of ${Decimal(r['amount']):,.2f} ({r['refund_id']}) is issued."
         for r in results
         if r.get("status") == "refunded"
     ]
+    done = list(dict.fromkeys(paid))  # asked for twice, but paid once
     if any(r.get("status") == "blocked" for r in results):
         done.append("Your refund request has been passed to our team.")
     return " ".join([*done, "There's no need to ask again."] if done else [])

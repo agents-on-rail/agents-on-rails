@@ -7,11 +7,13 @@ JPEG_START = b"\xff\xd8\xff"
 
 
 class Files:
-    """A pretend tool context: one JPEG of the size we choose, and a ticket's copy."""
+    """A pretend tool context: a JPEG of the size we choose, a ticket's copy, and a file
+    that belongs to all the customer's conversations."""
 
     def __init__(self, size):
         photo = JPEG_START + b"x" * (size - 3)
         self.files = {"T-0001.txt": b"ticket_id: T-0001", "jug.jpg": photo}
+        self.files["user:cat.jpg"] = JPEG_START + b"x" * 2000
 
     async def list_artifacts(self):
         return list(self.files)

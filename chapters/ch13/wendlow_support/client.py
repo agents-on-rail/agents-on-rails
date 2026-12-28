@@ -154,7 +154,12 @@ async def resume(
     run_id: str,
 ) -> list[str]:
     """Finish a run that was cut off; return what the customer should see."""
-    return await _run(runner, user_id, session_id, run_id=run_id)
+    who = {"user_id": user_id, "session_id": session_id}
+    sessions = runner.session_service
+    session = await sessions.get_session(app_name=app.name, **who)
+    if not session or run_id not in {e.invocation_id for e in session.events}:
+        raise LookupError("no such conversation or run for this customer")
+    return await _run(runner, **who, run_id=run_id)
 
 
 # [end:resume]

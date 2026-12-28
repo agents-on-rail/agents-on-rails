@@ -17,6 +17,8 @@ async def list_my_photos(tool_context: ToolContext) -> dict:
     """
     photos = []
     for name in await tool_context.list_artifacts():
+        if name.startswith("user:"):
+            continue  # it belongs to all their sessions, not to this one
         part = await tool_context.load_artifact(name)
         if part and part.inline_data and photo_type(part.inline_data.data):
             photos.append(name)

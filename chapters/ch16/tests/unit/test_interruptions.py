@@ -159,6 +159,24 @@ async def test_somebody_elses_session_is_refused():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("mistake", ["customer", "conversation", "run"])
+async def test_only_a_run_of_this_customers_conversation_can_be_resumed(mistake):
+    sessions = InMemorySessionService()
+    runner = runner_on(sessions, "general", general_agent=["Hello."])
+    session = await sessions.create_session(app_name=NAME, user_id="olivia")
+    await ask(runner, "olivia", session.id, "Hi")
+    right = {
+        "customer": "olivia",
+        "conversation": session.id,
+        "run": await last_run(sessions, "olivia", session.id),
+    }
+    count = len(tickets.TICKETS)
+    with pytest.raises(LookupError, match="no such"):
+        await resume(runner, *{**right, mistake: "ethan"}.values())
+    assert tickets_since(count) == []
+
+
+@pytest.mark.asyncio
 async def test_two_messages_at_once_are_answered_one_after_the_other(tmp_path):
     sessions, count = SqliteSessionService(str(tmp_path / "s.db")), len(tickets.TICKETS)
     runner = runner_on(sessions, "general", "general", general_agent=["One.", "Two."])

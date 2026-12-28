@@ -23,7 +23,7 @@ def skill(tmp_path):
     """The book's skill with the exercise done, in a copy: the book's own stays as it is."""
     folder = tmp_path / "partial-returns"  # the folder's name has to match the skill's name
     shutil.copytree(BOOKS_SKILL, folder)
-    (folder / "references").mkdir()
+    (folder / "references").mkdir(exist_ok=True)  # there already, if you did the exercise here
     (folder / "references" / "fee.md").write_text(WORDING, encoding="utf-8")
     with (folder / "SKILL.md").open("a", encoding="utf-8") as file:
         file.write(POINTER)

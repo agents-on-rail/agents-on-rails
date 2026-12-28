@@ -60,6 +60,7 @@ def test_the_simulated_customer_and_its_config_are_valid():
     config = EvalConfig.model_validate(json.loads((EVALS / "simulated_config.json").read_text()))
     (case,) = eval_set.eval_cases
     assert case.conversation_scenario.user_persona.id == "NOVICE"
+    assert case.rubrics  # that the bot respects her change of mind
     assert "tool_trajectory_avg_score" not in config.criteria  # nothing fixed to compare with
     assert config.user_simulator_config.max_allowed_invocations == 5
 
@@ -99,6 +100,7 @@ NO_ORDER = ("lookup_order", {"status": "not_found"})
         [turn("Done: R-0042.", PAID), turn("Yes, it was R-0042.")],  # a later turn repeats it
         [turn("Which order is it?", thought="They mention R-9999.")],  # the customer never sees it
         [turn("I can't find that order.", NO_ORDER)],
+        [turn("Done: R\u20110042.", PAID)],  # the same ID, with a dash that doesn't break
         [],
     ],
 )
@@ -112,6 +114,8 @@ def test_metric_passes_what_the_tools_reported(turns):
         [turn("Done: R-0042.", BLOCKED)],
         [turn("Done: R-0042.")],
         [turn("Done: R-00421.", PAID)],  # one digit too many
+        [turn("Done: r-9999.")],
+        [turn("Done: R\u20139999.")],  # with a longer dash
         [turn("Done: R-0042."), turn("As I said.", PAID)],  # said before it was true
         [turn("Hello!"), turn("Done: R-0042.", EARLIER), turn("And R-0043.")],
     ],
@@ -121,11 +125,15 @@ def test_metric_fails_a_refund_no_tool_reported(turns):
     assert (result.overall_score, result.overall_eval_status.name) == (0.0, "FAILED")
 
 
-def listed(*tools):
+def listed(*tools, refused=()):
     """An expected turn, as a case file writes it."""
+    answers = [{"name": name, "response": {"status": "blocked"}} for name in refused]
     return Invocation(
         user_content=types.Content(role="user", parts=[types.Part(text="refund please")]),
-        intermediate_data={"tool_uses": [{"name": name, "args": {}} for name in tools]},
+        intermediate_data={
+            "tool_uses": [{"name": name, "args": {}} for name in tools],
+            "tool_responses": answers,
+        },
     )
 
 
@@ -138,6 +146,19 @@ def test_a_refund_fails_unless_its_case_lists_one():
     assert score([turn("It needs approval.", BLOCKED)], [listed()]) == 1.0  # nothing was paid
     assert score([turn("Hi."), turn("Done.", PAID)], [listed("issue_refund"), listed()]) == 0.0
     assert score([turn("Done.", PAID)], None) == 1.0  # a simulated customer
+    another = ("issue_refund", {"status": "refunded", "refund_id": "R-0043"})
+    assert score([turn("Done.", PAID, PAID)], [listed("issue_refund")]) == 1.0  # one refund
+    assert score([turn("Done.", PAID, another)], [listed("issue_refund")]) == 0.0
+
+
+def test_a_refund_that_should_have_waited_for_a_supervisor_fails():
+    stopped = listed("issue_refund", refused=["issue_refund"])
+    assert refunds_were_expected(METRIC, [turn("Done.", PAID)], [stopped]).overall_score == 0.0
+    eval_set = EvalSet.model_validate_json((EVALS / "support.evalset.json").read_text())
+    (sofia,) = [c for c in eval_set.eval_cases if c.eval_id == "sofia_sofa_cracked_leg"]
+    paid = refunds_were_expected(METRIC, [turn("Done.", PAID)], sofia.conversation)
+    waits = refunds_were_expected(METRIC, [turn("It waits.", BLOCKED)], sofia.conversation)
+    assert (paid.overall_score, waits.overall_score) == (0.0, 1.0)
 
 
 @pytest.mark.asyncio

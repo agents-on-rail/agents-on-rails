@@ -80,7 +80,8 @@ def get_order(order_id: str) -> dict | None:
     if order is None:
         return None
     result = {"order_id": order_id, **deepcopy(order)}  # changing it must not change ours
-    result["delivered_on"] = _days_ago(order["delivered_days_ago"])
+    days = order["delivered_days_ago"]  # None if the order isn't delivered yet
+    result["delivered_on"] = None if days is None else _days_ago(days)
     return result
 
 

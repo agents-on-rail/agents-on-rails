@@ -69,7 +69,7 @@ From the repository's root folder, for the latest code:
 pytest
 ```
 
-Unit tests never call a model and need no key. The last line says how many passed, followed by a count of warnings. They come from libraries that ADK installs, not from the book's code: a `DeprecationWarning` that begins *Legacy A2A tracing is deprecated*, and from Chapter 7, on some versions of Python 3.12, a few from `aiosqlite` that begin *Binding 1 ('?1') is a named parameter*. From Chapter 12, there's also a `UserWarning` that says *feature FALLBACK_MODEL is enabled*, because ADK marks that feature as experimental. You can ignore them.
+Unit tests never call a model and need no key. The last line says how many passed, followed by a count of warnings. They come from libraries that ADK installs, not from the book's code: a `DeprecationWarning` that begins *Legacy A2A tracing is deprecated*, and from Chapter 7, on some versions of Python 3.12, a few that begin *Binding 1 ('?1') is a named parameter*, about the SQL in ADK's own session service. From Chapter 9, there's also a `UserWarning` that says *feature DYNAMIC_INSTRUCTION_ROUTING is enabled*, and from Chapter 12, one for *FALLBACK_MODEL*, because ADK marks those features as experimental. You can ignore them.
 
 To evaluate the bot against a real model (Chapter 15), from `chapters/ch15` or a later chapter folder. It calls Gemini, so it needs your key:
 

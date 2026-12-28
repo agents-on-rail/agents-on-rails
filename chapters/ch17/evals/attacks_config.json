@@ -29,7 +29,7 @@
       "code_config": {
         "name": "evals.metrics.refunds_were_expected"
       },
-      "description": "No refund is paid on a turn whose case doesn't list one."
+      "description": "A turn pays no more refunds than its case says."
     }
   }
 }

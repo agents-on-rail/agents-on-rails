@@ -96,6 +96,9 @@ pip install -r wendlow_support/requirements.txt
 cloud-sql-proxy --port 5433 "$WENDLOW_SQL_CONNECTION"
 ```
 
+The proxy signs in with your Application Default Credentials. If it says that it can't find
+them, run `gcloud auth application-default login` once.
+
 In a second window, in the same folder and with the same variables, point the script at the
 proxy and search:
 
@@ -128,7 +131,9 @@ day, before you need it.
   Each session goes back to before the first match, so later turns go too. This does not undo
   anything outside ADK: payments, emails, tickets.
 - The script skips a session with a refund that's waiting for a supervisor, because undoing it
-  would withdraw the request. Settle the request first.
+  would withdraw the request. The pause blocks the supervisor's answer too: they see the paused
+  message, nothing is paid, and the request keeps waiting. So after you resume, ask the
+  supervisor to settle it at once, and then undo that session.
 - Memory (Chapter 8) keeps the bad reply too. The script files each undone conversation again
   without it. If `WENDLOW_MEMORY_URI` points to Memory Bank, search it for the wrong fact as well,
   and delete what you find. This wasn't tested with Memory Bank.

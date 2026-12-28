@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,8 +18,10 @@ from google.genai import types
 import services
 from services import orders, payments
 from tests.fakes import ScriptedLlm, user_message
+from tests.unit.test_approval import YES, blocked_then_told, runner_with, sofia_asks
+from wendlow_platform.guardrails import PAUSED_REPLY
 from wendlow_platform.operations import find_affected, undo_turn
-from wendlow_support import agents
+from wendlow_support import agents, client
 from wendlow_support.callbacks import refund_limit_guard
 from wendlow_support.policy import RETURN_WINDOW_DAYS
 from wendlow_support.tools import issue_refund, quote_partial_return, refund_partial_return
@@ -110,6 +113,18 @@ async def test_what_the_customer_never_saw_is_not_a_reply():
         content = types.Content(role="model", parts=parts)
         await sessions.append_event(s, Event(invocation_id="e-1", author="bot", content=content))
     assert await find_affected(sessions, APP, SIXTY) == []
+
+
+@pytest.mark.asyncio
+async def test_what_an_internal_agent_wrote_is_not_a_reply():
+    sessions = InMemorySessionService()
+    s = await sessions.create_session(app_name=APP, user_id="ethan")
+    for author in ("classifier", "general_agent"):
+        content = types.Content(role="model", parts=[types.Part(text='{"category": "general"}')])
+        await sessions.append_event(s, Event(invocation_id=author, author=author, content=content))
+    assert [a.invocation_id for a in await find_affected(sessions, APP, "general")] == [
+        "general_agent"
+    ]
 
 
 @pytest.mark.asyncio
@@ -259,6 +274,41 @@ async def test_the_script_leaves_a_refund_that_waits_for_a_supervisor(monkeypatc
     assert len(await find_affected(runner.session_service, APP, SIXTY)) == 1
 
 
+@pytest.mark.asyncio
+async def test_a_conversation_deleted_after_the_search_does_not_stop_the_script(
+    monkeypatch, capsys
+):
+    from deploy import affected as script
+
+    runner, _ = general_bot(WRONG)
+    sid = await talk(runner, "ethan", "Returns?")
+    found = await find_affected(runner.session_service, APP, SIXTY)
+    await runner.session_service.delete_session(app_name=APP, user_id="ethan", session_id=sid)
+    assert not await undo_turn(runner, found[0])
+
+    async def before_it_was_deleted(*args):
+        return found
+
+    monkeypatch.setattr(script, "make_runner", lambda: runner)
+    monkeypatch.setattr(script, "find_affected", before_it_was_deleted)
+    await script.main(SIXTY, datetime(2026, 1, 1), [sid])
+    assert "the conversation was deleted" in capsys.readouterr().out
+
+
+@pytest.mark.asyncio
+async def test_a_supervisors_answer_waits_until_the_pause_is_over(monkeypatch):
+    """The runbook says so: settle waiting refunds after the bot resumes."""
+    runner = runner_with(blocked_then_told())
+    runner.plugin_manager.plugins[:] = client.app.plugins
+    await sofia_asks(runner)
+    item = client.APPROVALS[0]
+    with monkeypatch.context() as patch:
+        patch.setenv("WENDLOW_AGENTS_PAUSED", "1")
+        assert await client.decide(runner, item, YES) == [PAUSED_REPLY]
+    assert payments.REFUNDS == [] and client.APPROVALS == [item]
+    assert "is approved (R-0001)" in (await client.decide(runner, item, YES))[0]
+
+
 # --- The return window ---
 
 
@@ -269,7 +319,14 @@ def context(user_id, **state):
 
 @pytest.mark.parametrize(
     "days,status",
-    [(30, "refunded"), (31, "outside_window"), (45, "outside_window")],
+    [
+        (0, "refunded"),
+        (30, "refunded"),
+        (31, "outside_window"),
+        (45, "outside_window"),
+        (-2, "outside_window"),  # still on its way
+        (None, "outside_window"),
+    ],
 )
 @pytest.mark.asyncio
 async def test_return_window_is_enforced_in_code(monkeypatch, days, status):
@@ -286,6 +343,22 @@ async def test_a_late_change_of_mind_is_refused_too(monkeypatch):
     assert quote_partial_return(*mugs, context("ananya"))["status"] == "outside_window"
     result = await refund_partial_return(*mugs, "changed mind", context("ananya"))
     assert result["status"] == "outside_window" and payments.REFUNDS == []
+
+
+@pytest.mark.asyncio
+async def test_a_late_return_says_so_even_when_a_supervisor_would_be_needed(monkeypatch):
+    monkeypatch.setitem(orders.ORDERS["WH-10452"], "delivered_days_ago", 45)
+    payments.send_refund("WH-10452", Decimal("600.00"), "earlier", "before")
+    sofa = {"order_id": "WH-10452", "sku": "CALDER-SOFA-3", "quantity": 1, "damaged": True}
+    call = ("refund_partial_return", {**sofa, "reason": "cracked leg"})
+    runner = runner_with([call, "I'll pass it on."])
+    session, _ = await sofia_asks(runner, photo=False)
+    [result] = [
+        r.response
+        for e in await events_of(runner, "sofia", session.id)
+        for r in e.get_function_responses()
+    ]
+    assert result["status"] == "outside_window"
 
 
 def test_an_order_with_no_delivery_date_is_not_refunded(monkeypatch):

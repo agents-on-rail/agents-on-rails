@@ -185,11 +185,12 @@ def model_unavailable(
         if event.invocation_id == run
         for r in event.get_function_responses()
     ]
-    done = [
+    paid = [
         f"Your refund of ${r['amount']} ({r['refund_id']}) is issued."
         for r in results
         if r.get("status") == "refunded"
     ]
+    done = list(dict.fromkeys(paid))  # asked for twice, but paid once
     if any(r.get("status") == "blocked" for r in results):
         done.append("Your refund request has been passed to our team.")
     if done:
@@ -199,12 +200,13 @@ def model_unavailable(
     return _say(" ".join([SORRY, *done]))
 
 
-# [end:model-unavailable]
-
-
 def _say(text: str) -> LlmResponse:
     """A model's reply with this text."""
-    return LlmResponse(content=types.Content(role="model", parts=[types.Part(text=text)]))
+    part = types.Part(text=text)
+    return LlmResponse(content=types.Content(role="model", parts=[part]))
+
+
+# [end:model-unavailable]
 
 
 # [start:log-usage]

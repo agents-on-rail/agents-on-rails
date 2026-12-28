@@ -48,4 +48,5 @@ def test_every_model_is_approved_and_not_past_its_date():
     for agent in agents_in(root_agent):
         for name in model_names(agent.model):
             assert name in APPROVED, f"{agent.name} uses unapproved model {name}"
-            assert date.today() < APPROVED[name], f"{name} is due for replacement"
+            due = f"{agent.name} uses {name}, which is due for replacement"
+            assert date.today() < APPROVED[name], due

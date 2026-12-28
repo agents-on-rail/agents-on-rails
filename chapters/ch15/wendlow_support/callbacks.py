@@ -18,7 +18,13 @@ from google.genai import types
 from services import orders, payments
 
 from .policy import REFUND_LIMIT, dollars, to_cents
-from .tools import already_paid, issue_problem, quote_partial_return, return_problem
+from .tools import (
+    already_paid,
+    issue_problem,
+    quote_partial_return,
+    return_problem,
+    returned_already,
+)
 
 log = logging.getLogger(__name__)
 REFUND_TOOLS = {"issue_refund", "refund_partial_return"}
@@ -54,12 +60,15 @@ def refund_amount(tool_name: str, args: dict, tool_context: ToolContext) -> Deci
 # [end:refund-amount]
 
 
+def returned_item(args: dict) -> dict:
+    """What a partial return gives back, as the tool itself writes it down."""
+    item = {k: args.get(k) for k in ("sku", "quantity", "damaged")}
+    return {**item, "sku": str(item["sku"]).strip().upper()}
+
+
 def paid_before(tool_name: str, args: dict, amount: Any, ctx: ToolContext) -> dict | None:
     """The refund, if this very request has been paid already (Chapter 13)."""
-    item = {}
-    if tool_name == "refund_partial_return":  # as the tool itself writes it down
-        item = {k: args.get(k) for k in ("sku", "quantity", "damaged")}
-        item["sku"] = str(item["sku"]).strip().upper()
+    item = returned_item(args) if tool_name == "refund_partial_return" else {}
     return already_paid(str(args.get("order_id")).strip().upper(), Decimal(amount), item, ctx)
 
 
@@ -73,17 +82,22 @@ async def check_before_asking(
     order_id, reason = args.get("order_id"), args.get("reason")
     if tool.name not in REFUND_TOOLS:
         return None
-    if orders.get_order_for(tool_context.user_id, order_id) is None:
+    order = orders.get_order_for(tool_context.user_id, order_id)
+    if order is None:
         return None  # not this customer's order: the tool refuses it
     amount = refund_amount(tool.name, args, tool_context)
     if amount is None:
         return dict(UNREADABLE)
+    if amount <= 0:
+        return None  # nothing to pay: the tool says why
     if payments.refunded_so_far(str(order_id)) + amount <= REFUND_LIMIT:
         return None  # no supervisor needed: the tool makes the same checks itself
     if paid_before(tool.name, args, amount, tool_context):
         return None  # already paid: the guard says so
     if tool.name == "issue_refund":
         return await issue_problem(order_id, reason, tool_context)
+    if problem := returned_already(order, returned_item(args)):
+        return problem
     return await return_problem(args.get("damaged"), reason, tool_context)
 
 
@@ -246,11 +260,12 @@ def sorry(events: list, run: str) -> str:
         if event.invocation_id == run
         for r in event.get_function_responses()
     ]
-    done = [
+    paid = [
         f"Your refund of {dollars(r['amount'])} ({r['refund_id']}) is issued."
         for r in results
         if r.get("status") == "refunded"
     ]
+    done = list(dict.fromkeys(paid))  # asked for twice, but paid once
     if any(r.get("status") == "blocked" for r in results):
         done.append("Your refund request has been passed to our team.")
     if done:
@@ -260,12 +275,13 @@ def sorry(events: list, run: str) -> str:
     return " ".join([SORRY, *done])
 
 
-# [end:model-unavailable]
-
-
 def _say(text: str) -> LlmResponse:
     """A model's reply with this text."""
-    return LlmResponse(content=types.Content(role="model", parts=[types.Part(text=text)]))
+    part = types.Part(text=text)
+    return LlmResponse(content=types.Content(role="model", parts=[part]))
+
+
+# [end:model-unavailable]
 
 
 # [start:log-usage]

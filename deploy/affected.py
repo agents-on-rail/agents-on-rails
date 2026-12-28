@@ -34,7 +34,11 @@ async def main(pattern: str, since: datetime, undo: list[str]) -> None:
             print(f"{item.session_id}  ...{around(pattern, item.reply)}...")
             continue
         who = {"user_id": item.user_id, "session_id": item.session_id}
-        if waiting_requests(await sessions.get_session(app_name=app, **who)):
+        session = await sessions.get_session(app_name=app, **who)
+        if session is None:
+            print(f"{item.session_id}  not undone: the conversation was deleted")
+            continue
+        if waiting_requests(session):
             print(f"{item.session_id}  not undone: a refund is waiting for a supervisor")
             continue
         # Visitors with no account are never filed in memory (Chapter 8).

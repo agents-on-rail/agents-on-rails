@@ -9,7 +9,7 @@ from google.genai import types
 FAST = "gemini-3.5-flash-lite"  # one quick decision, or a backup
 STANDARD = "gemini-3.8-flash"  # conversations with tools
 
-RETRIES = types.HttpRetryOptions(attempts=3, initial_delay=1)
+RETRIES = types.HttpRetryOptions(attempts=3, initial_delay=1)  # in seconds
 LIMIT = types.HttpOptions(timeout=180_000)  # milliseconds: 3 minutes
 SETTINGS = {"retry_options": RETRIES, "client_kwargs": {"http_options": LIMIT}}
 

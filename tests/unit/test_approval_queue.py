@@ -7,6 +7,7 @@ import pytest
 from google.adk.sessions.sqlite_session_service import SqliteSessionService
 
 from services import orders, payments, tickets
+from tests.fakes import ScriptedLlm
 from tests.unit.test_approval import (
     NO,
     SOFA,
@@ -18,6 +19,7 @@ from tests.unit.test_approval import (
     state_of,
 )
 from wendlow_support import client, tools
+from wendlow_support.summaries import SafeSummarizer
 
 CANCEL = ("cancel_refund_request", {"order_id": "wh-10452"})
 DESK = {"order_id": "WH-20000", "amount": "800.00", "reason": "wrong item sent"}
@@ -149,6 +151,21 @@ async def test_damage_needs_its_photo_before_a_supervisor_is_asked():
         assert client.APPROVALS == []
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("problem", ["returned before", "no reason"])
+async def test_a_return_that_cannot_be_paid_goes_to_nobody(problem, monkeypatch):
+    items = [{"sku": s, "name": s, "qty": 1, "price": "800.00"} for s in ("DESK", "BED")]
+    monkeypatch.setitem(orders.ORDERS, "WH-20000", {**orders.ORDERS["WH-10452"], "items": items})
+    args = {"order_id": "WH-20000", "sku": "DESK", "quantity": 1, "damaged": False}
+    if problem == "returned before":
+        desk = {"sku": "DESK", "quantity": 1, "damaged": False}
+        payments.send_refund("WH-20000", Decimal("760.00"), "changed mind", "before", **desk)
+        args["reason"] = "changed mind"
+    runner = runner_with([("refund_partial_return", args), "I can't refund that."])
+    session, _ = await sofia_asks(runner)
+    assert client.APPROVALS == [] and not (await state_of(runner, session)).get("pending_refund")
+
+
 # While it waits
 
 
@@ -264,6 +281,43 @@ async def test_a_second_answer_is_reported_and_changes_nothing():
     with pytest.raises(LookupError):
         await client.decide(runner, item, YES)
     assert payments.REFUNDS == []
+
+
+@pytest.mark.asyncio
+async def test_two_answers_at_the_same_moment_count_once_and_the_second_gets_an_error():
+    runner = runner_with(blocked_then_told())
+    await sofia_asks(runner)
+    item = client.APPROVALS[0]
+    answers = (client.decide(runner, item, YES), client.decide(runner, item, NO))
+    first, second = await asyncio.gather(*answers, return_exceptions=True)
+    assert "is approved (R-0001)" in first[0] and isinstance(second, LookupError)
+
+
+@pytest.mark.asyncio
+async def test_a_refund_left_by_a_stopped_run_is_not_asked_about_later():
+    runner = runner_with(["You have 30 days."])
+    who = {"app_name": client.app.name, "user_id": "sofia"}
+    left = {"tool": "issue_refund", "args": SOFA, "order_id": "WH-10452", "amount": "2299.00"}
+    session = await runner.session_service.create_session(**who, state={"pending_refund": left})
+    client.APPROVALS.clear()
+    said = await client.ask(runner, "sofia", session.id, "How long do I have to return it?")
+    assert said == ["You have 30 days."] and client.APPROVALS == []
+
+
+@pytest.mark.asyncio
+async def test_the_supervisors_note_is_left_out_of_the_summary():
+    runner = runner_with([*blocked_then_told(), *blocked_then_told()])
+    session, _ = await sofia_asks(runner)
+    await client.decide(runner, client.APPROVALS[0], NO)
+    await client.ask(runner, "sofia", session.id, "Please try again")  # she's shown the first note
+    who = {"app_name": client.app.name, "user_id": "sofia", "session_id": session.id}
+    events = (await runner.session_service.get_session(**who)).events
+    assert NO["note"] in str(events)
+    model = ScriptedLlm(replies=["A summary."], requests=[])
+    assert await SafeSummarizer(llm=model).maybe_summarize_events(events=events)
+    asked = str(model.requests)
+    assert "Please try again" in asked and "could not approve" in asked
+    assert NO["note"] not in asked
 
 
 @pytest.mark.asyncio

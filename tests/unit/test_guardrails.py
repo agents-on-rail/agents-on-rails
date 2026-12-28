@@ -117,3 +117,13 @@ async def test_a_card_number_in_a_file_name_is_masked():
         invocation_context=None, user_message=message
     )
     assert message.parts[0].inline_data.display_name == "[card ending 1234].jpg"
+
+
+def test_the_terminal_chat_does_not_start_without_the_model_armor_it_was_told_to_use(monkeypatch):
+    from wendlow_support import client
+
+    monkeypatch.delenv("WENDLOW_MODEL_ARMOR_TEMPLATE", raising=False)
+    client.check_model_armor()  # not configured: nothing to say
+    monkeypatch.setenv("WENDLOW_MODEL_ARMOR_TEMPLATE", "a-template")  # as .env does, too late
+    with pytest.raises(SystemExit, match="Model Armor is off"):
+        client.check_model_armor()

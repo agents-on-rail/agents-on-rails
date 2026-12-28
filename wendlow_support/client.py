@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import sys
 from weakref import WeakValueDictionary
 
@@ -83,6 +84,12 @@ def waiting_requests(session) -> list[dict]:
     ]
 
 
+async def _still_waiting(runner, who: dict, item: dict) -> bool:
+    """True if nobody has settled or canceled this request."""
+    session = await runner.session_service.get_session(app_name=app.name, **who)
+    return session is not None and item in waiting_requests(session)
+
+
 async def _queue_approvals(runner, who: dict) -> None:
     """Keep the supervisors' queue up to date with one conversation."""
     session = await runner.session_service.get_session(app_name=app.name, **who)
@@ -119,11 +126,14 @@ async def _run(
     message=None,
     run_id=None,
     stop=None,
+    answered=None,  # Chapter 14: the request that a supervisor's message answers
 ) -> list[str]:
     """One run of the bot, for a new message or for a run that is resumed."""
     who = {"user_id": user_id, "session_id": session_id}
     replies = []
     async with LOCKS.setdefault(session_id, asyncio.Lock()):  # one at a time
+        if answered and not await _still_waiting(runner, who, answered):
+            raise LookupError("this request was already settled, or canceled")
         try:
             async for event in runner.run_async(
                 **who,
@@ -197,7 +207,12 @@ async def resume(
     run_id: str,
 ) -> list[str]:
     """Finish a run that was cut off; return what the customer should see."""
-    return await _run(runner, user_id, session_id, run_id=run_id)
+    who = {"user_id": user_id, "session_id": session_id}
+    sessions = runner.session_service
+    session = await sessions.get_session(app_name=app.name, **who)
+    if not session or run_id not in {e.invocation_id for e in session.events}:
+        raise LookupError("no such conversation or run for this customer")
+    return await _run(runner, **who, run_id=run_id)
 
 
 # [end:resume]
@@ -211,10 +226,6 @@ async def decide(runner: Runner, item: dict, decision: dict) -> list[str]:
     if not may_decide(checked.supervisor, item["user_id"]):
         raise PermissionError(f"{checked.supervisor!r} can't decide this refund")
     who = {"user_id": item["user_id"], "session_id": item["session_id"]}
-    sessions = runner.session_service
-    session = await sessions.get_session(app_name=app.name, **who)
-    if session is None or item not in waiting_requests(session):
-        raise LookupError("this request was already settled, or canceled")
     response = types.FunctionResponse(
         id=item["call_id"],
         name="adk_request_input",
@@ -222,11 +233,19 @@ async def decide(runner: Runner, item: dict, decision: dict) -> list[str]:
     )
     part = types.Part(function_response=response)
     message = types.Content(role="user", parts=[part])
-    run_id = item["invocation_id"]
-    return await _run(runner, **who, message=message, run_id=run_id)
+    # _run takes one answer at a time, and only while the request is waiting.
+    run = {"run_id": item["invocation_id"], "answered": item}
+    return await _run(runner, **who, message=message, **run)
 
 
 # [end:decide]
+
+
+def check_model_armor() -> None:
+    """Stop if the template is only in .env: the bot was built before .env was read (Ch 16)."""
+    name = "WENDLOW_MODEL_ARMOR_TEMPLATE"
+    if os.environ.get(name) and not any(p.name == "model_armor" for p in app.plugins):
+        sys.exit(f"Model Armor is off: {name} is only in .env. Set it with export, and try again.")
 
 
 def _typed() -> str:
@@ -250,4 +269,5 @@ if __name__ == "__main__":
     # adk web and adk run read .env for you; plain Python doesn't. This looks in the current
     # folder and each one above it, as they do, so it finds ~/agents-on-rails/.env.
     load_dotenv(find_dotenv(usecwd=True))
+    check_model_armor()
     asyncio.run(main(sys.argv[1] if len(sys.argv) > 1 else "olivia"))

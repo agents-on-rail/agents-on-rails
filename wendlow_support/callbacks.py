@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -91,6 +90,19 @@ CARD = re.compile(
 )
 
 
+def mask_cards(value):
+    """The same data, with the card numbers masked in every piece of text."""
+    if isinstance(value, str):
+        return CARD.sub(r"[card ending \1]", value)
+    if isinstance(value, dict):
+        return {key: mask_cards(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [mask_cards(item) for item in value]
+    if hasattr(value, "model_dump"):  # the memory service's own records
+        return mask_cards(value.model_dump(mode="json"))
+    return value
+
+
 def mask_card_numbers(
     callback_context: CallbackContext,
     llm_request: LlmRequest,
@@ -102,8 +114,7 @@ def mask_card_numbers(
                 part.text = CARD.sub(r"[card ending \1]", part.text)
             result = part.function_response
             if result and result.name == "load_memory":  # old messages, as the customer typed them
-                found = json.dumps(result.response, default=lambda m: m.model_dump(mode="json"))
-                result.response = json.loads(CARD.sub(r"[card ending \1]", found))
+                result.response = mask_cards(result.response)
     return None  # carry on with the (edited) request
 
 

@@ -55,7 +55,7 @@ Start `adk web` and `adk run` from the chapter folder itself (the folder that co
 | `services/` | Wendlow Home's pretend systems: orders, FAQ, refund policy, tickets, payments, customer accounts | 3–7 |
 | `evals/` | The evaluation set, a simulated customer, Harshit's attacks, criteria and two custom metrics | 15, 16, 20 |
 | `docs/runbooks/` | The support bot's runbook, for whoever is on call | 20 |
-| `deploy/` | Deploying the bot to Cloud Run: the script, and every step from a fresh window to clean-up | 17 |
+| `deploy/` | Deploying the bot to Cloud Run: the script, and every step from a fresh window to clean-up; and `affected.py`, which finds the replies an incident affected | 17, 20 |
 | `tests/unit/` | Tests with scripted models: no API key, no network | 2–20 |
 | `exercises/chNN/` | Exercise solutions | 2–20 |
 | `samples/` | Photos to upload when the bot asks for one: Olivia's cracked jug and Sofía's sofa | 9, 14 |

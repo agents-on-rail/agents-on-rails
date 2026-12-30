@@ -105,12 +105,15 @@ async def ask_again(memory):
 
 @pytest.mark.asyncio
 async def test_the_general_agent_finds_an_earlier_message_with_its_card_number_masked():
-    memory = InMemoryMemoryService()
-    bot, _ = scripted_bot("general", "general_agent", "Sorry about that.")
-    await run_once(bot, "Card 4111 1111 1111 1234 was charged twice", memory_service=memory)
-    found, _ = await ask_again(memory)
-    assert "charged twice" in found and "[card ending 1234]" in found
-    assert "4111 1111 1111" not in found
+    # A space, nothing, a hyphen, a long dash, a tab, a new line, a non-breaking space:
+    for between in (" ", "", "-", "\u2013", "\t", "\n", "\u00a0"):
+        memory = InMemoryMemoryService()
+        bot, _ = scripted_bot("general", "general_agent", "Sorry about that.")
+        card = between.join(["4111", "1111", "1111", "1234"])
+        await run_once(bot, f"Card {card} was charged twice", memory_service=memory)
+        found, _ = await ask_again(memory)
+        assert "charged twice" in found and "[card ending 1234]" in found, repr(between)
+        assert "1111" not in found, repr(between)
 
 
 class NoSearch(InMemoryMemoryService):
